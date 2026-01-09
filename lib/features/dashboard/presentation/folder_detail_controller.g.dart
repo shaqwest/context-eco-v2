@@ -1,0 +1,178 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'folder_detail_controller.dart';
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+String _$folderDetailControllerHash() =>
+    r'6aaa95a2c7e6f277e0a43fcd9716e73c3f809011';
+
+/// Copied from Dart SDK
+class _SystemHash {
+  _SystemHash._();
+
+  static int combine(int hash, int value) {
+    // ignore: parameter_assignments
+    hash = 0x1fffffff & (hash + value);
+    // ignore: parameter_assignments
+    hash = 0x1fffffff & (hash + ((0x0007ffff & hash) << 10));
+    return hash ^ (hash >> 6);
+  }
+
+  static int finish(int hash) {
+    // ignore: parameter_assignments
+    hash = 0x1fffffff & (hash + ((0x03ffffff & hash) << 3));
+    // ignore: parameter_assignments
+    hash = hash ^ (hash >> 11);
+    return 0x1fffffff & (hash + ((0x00003fff & hash) << 15));
+  }
+}
+
+abstract class _$FolderDetailController
+    extends BuildlessAutoDisposeAsyncNotifier<List<LinkModel>> {
+  late final String folderId;
+
+  FutureOr<List<LinkModel>> build(
+    String folderId,
+  );
+}
+
+/// See also [FolderDetailController].
+@ProviderFor(FolderDetailController)
+const folderDetailControllerProvider = FolderDetailControllerFamily();
+
+/// See also [FolderDetailController].
+class FolderDetailControllerFamily extends Family<AsyncValue<List<LinkModel>>> {
+  /// See also [FolderDetailController].
+  const FolderDetailControllerFamily();
+
+  /// See also [FolderDetailController].
+  FolderDetailControllerProvider call(
+    String folderId,
+  ) {
+    return FolderDetailControllerProvider(
+      folderId,
+    );
+  }
+
+  @override
+  FolderDetailControllerProvider getProviderOverride(
+    covariant FolderDetailControllerProvider provider,
+  ) {
+    return call(
+      provider.folderId,
+    );
+  }
+
+  static const Iterable<ProviderOrFamily>? _dependencies = null;
+
+  @override
+  Iterable<ProviderOrFamily>? get dependencies => _dependencies;
+
+  static const Iterable<ProviderOrFamily>? _allTransitiveDependencies = null;
+
+  @override
+  Iterable<ProviderOrFamily>? get allTransitiveDependencies =>
+      _allTransitiveDependencies;
+
+  @override
+  String? get name => r'folderDetailControllerProvider';
+}
+
+/// See also [FolderDetailController].
+class FolderDetailControllerProvider
+    extends AutoDisposeAsyncNotifierProviderImpl<FolderDetailController,
+        List<LinkModel>> {
+  /// See also [FolderDetailController].
+  FolderDetailControllerProvider(
+    String folderId,
+  ) : this._internal(
+          () => FolderDetailController()..folderId = folderId,
+          from: folderDetailControllerProvider,
+          name: r'folderDetailControllerProvider',
+          debugGetCreateSourceHash:
+              const bool.fromEnvironment('dart.vm.product')
+                  ? null
+                  : _$folderDetailControllerHash,
+          dependencies: FolderDetailControllerFamily._dependencies,
+          allTransitiveDependencies:
+              FolderDetailControllerFamily._allTransitiveDependencies,
+          folderId: folderId,
+        );
+
+  FolderDetailControllerProvider._internal(
+    super._createNotifier, {
+    required super.name,
+    required super.dependencies,
+    required super.allTransitiveDependencies,
+    required super.debugGetCreateSourceHash,
+    required super.from,
+    required this.folderId,
+  }) : super.internal();
+
+  final String folderId;
+
+  @override
+  FutureOr<List<LinkModel>> runNotifierBuild(
+    covariant FolderDetailController notifier,
+  ) {
+    return notifier.build(
+      folderId,
+    );
+  }
+
+  @override
+  Override overrideWith(FolderDetailController Function() create) {
+    return ProviderOverride(
+      origin: this,
+      override: FolderDetailControllerProvider._internal(
+        () => create()..folderId = folderId,
+        from: from,
+        name: null,
+        dependencies: null,
+        allTransitiveDependencies: null,
+        debugGetCreateSourceHash: null,
+        folderId: folderId,
+      ),
+    );
+  }
+
+  @override
+  AutoDisposeAsyncNotifierProviderElement<FolderDetailController,
+      List<LinkModel>> createElement() {
+    return _FolderDetailControllerProviderElement(this);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is FolderDetailControllerProvider &&
+        other.folderId == folderId;
+  }
+
+  @override
+  int get hashCode {
+    var hash = _SystemHash.combine(0, runtimeType.hashCode);
+    hash = _SystemHash.combine(hash, folderId.hashCode);
+
+    return _SystemHash.finish(hash);
+  }
+}
+
+mixin FolderDetailControllerRef
+    on AutoDisposeAsyncNotifierProviderRef<List<LinkModel>> {
+  /// The parameter `folderId` of this provider.
+  String get folderId;
+}
+
+class _FolderDetailControllerProviderElement
+    extends AutoDisposeAsyncNotifierProviderElement<FolderDetailController,
+        List<LinkModel>> with FolderDetailControllerRef {
+  _FolderDetailControllerProviderElement(super.provider);
+
+  @override
+  String get folderId => (origin as FolderDetailControllerProvider).folderId;
+}
+// ignore_for_file: type=lint
+// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member

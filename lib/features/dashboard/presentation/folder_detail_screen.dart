@@ -1,0 +1,756 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+import '../domain/folder_model.dart';
+import 'folder_detail_controller.dart';
+
+class FolderDetailScreen extends ConsumerStatefulWidget {
+  final String folderId;
+  final FolderModel? folder;
+
+  const FolderDetailScreen({super.key, required this.folderId, this.folder});
+
+  @override
+  ConsumerState<FolderDetailScreen> createState() => _FolderDetailScreenState();
+}
+
+class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
+  // Search State
+  bool _isSearching = false;
+  final _searchController = TextEditingController();
+
+  // Selection State (Multi-Select)
+  final Set<String> _selectedIds = {};
+  bool get _isSelectionMode => _selectedIds.isNotEmpty;
+
+  // --- ACTIONS ---
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _selectedIds.clear();
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final count = _selectedIds.length;
+    final ids = Set<String>.from(_selectedIds); // Copy
+    _clearSelection();
+
+    await ref
+        .read(folderDetailControllerProvider(widget.folderId).notifier)
+        .deleteLinks(ids);
+
+    if (mounted) _showPremiumSnackBar(context, "$count items moved to Trash");
+  }
+
+  Future<void> _moveSelected(String newParentId) async {
+    final count = _selectedIds.length;
+    final ids = Set<String>.from(_selectedIds);
+    _clearSelection();
+
+    await ref
+        .read(folderDetailControllerProvider(widget.folderId).notifier)
+        .moveLinks(ids, newParentId);
+
+    if (mounted) _showPremiumSnackBar(context, "$count items moved");
+  }
+
+  // --- UI BUILDERS ---
+
+  void _showPremiumSnackBar(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message,
+            style: TextStyle(
+                color: theme.colorScheme.onInverseSurface,
+                fontWeight: FontWeight.bold)),
+        backgroundColor: theme.colorScheme.inverseSurface,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
+  void _showLinkOptions(
+      BuildContext context, WidgetRef ref, LinkModel link, Color primaryColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colorScheme.outline.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildOptionTile(
+              context,
+              icon: Icons.launch,
+              color: colorScheme.primary,
+              text: 'Open in Browser',
+              onTap: () {
+                Navigator.pop(ctx);
+                _launchURL(context, link.url);
+              },
+            ),
+            _buildOptionTile(
+              context,
+              icon: Icons.drive_file_move_rounded,
+              color: Colors.purpleAccent,
+              text: 'Move to...',
+              onTap: () {
+                Navigator.pop(ctx);
+                _showMoveSheet(context, singleLink: link);
+              },
+            ),
+            const Divider(indent: 16, endIndent: 16, height: 24),
+            _buildOptionTile(
+              context,
+              icon: Icons.edit,
+              color: colorScheme.onSurface,
+              text: 'Edit Link',
+              onTap: () {
+                Navigator.pop(ctx);
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  backgroundColor: theme.colorScheme.surface,
+                  builder: (_) => _AddLinkSheet(
+                    folderId: widget.folderId,
+                    primaryColor: primaryColor,
+                    existingLink: link,
+                  ),
+                );
+              },
+            ),
+            _buildOptionTile(
+              context,
+              icon: Icons.copy,
+              color: colorScheme.onSurface,
+              text: 'Copy URL',
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Clipboard.setData(ClipboardData(text: link.url));
+                if (context.mounted) {
+                  _showPremiumSnackBar(context, "URL Copied");
+                }
+              },
+            ),
+            const Divider(indent: 16, endIndent: 16, height: 24),
+            _buildOptionTile(
+              context,
+              icon: Icons.delete_rounded,
+              color: Colors.redAccent,
+              text: 'Delete',
+              isDestructive: true,
+              onTap: () {
+                Navigator.pop(ctx);
+                ref
+                    .read(folderDetailControllerProvider(widget.folderId)
+                        .notifier)
+                    .deleteLink(link.id);
+                _showPremiumSnackBar(context, "Link deleted");
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOptionTile(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String text,
+    required VoidCallback onTap,
+    bool isDestructive = false,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      title: Text(
+        text,
+        style: TextStyle(
+          color:
+              isDestructive ? color : Theme.of(context).colorScheme.onSurface,
+          fontWeight: isDestructive ? FontWeight.bold : FontWeight.w500,
+          fontSize: 16,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
+
+  void _showMoveSheet(BuildContext context, {LinkModel? singleLink}) {
+    final controller =
+        ref.read(folderDetailControllerProvider(widget.folderId).notifier);
+    final availableFolders = controller.getAvailableFolders();
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.6,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Text(
+                      singleLink != null
+                          ? "Move Link"
+                          : "Move ${_selectedIds.length} Items",
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: availableFolders.isEmpty
+                        ? Center(
+                            child: Text("No other folders",
+                                style: TextStyle(color: colorScheme.outline)))
+                        : ListView.separated(
+                            controller: scrollController,
+                            itemCount: availableFolders.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final folder = availableFolders[index];
+                              final folderColor = Color(folder.color);
+                              return GestureDetector(
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  if (singleLink != null) {
+                                    controller.moveLink(singleLink, folder.id);
+                                    _showPremiumSnackBar(
+                                        context, "Moved to ${folder.title}");
+                                  } else {
+                                    _moveSelected(folder.id);
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.surfaceContainerHighest
+                                        .withValues(alpha: 0.6),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                        color: colorScheme.outline
+                                            .withValues(alpha: 0.1)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: folderColor.withValues(
+                                              alpha: 0.1),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(Icons.folder_rounded,
+                                            size: 32, color: folderColor),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: Text(folder.title,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                    fontWeight:
+                                                        FontWeight.bold)),
+                                      ),
+                                      Icon(Icons.chevron_right,
+                                          color: colorScheme.outline),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            );
+          }),
+    );
+  }
+
+  // --- MAIN BUILD ---
+  @override
+  Widget build(BuildContext context) {
+    final linksState =
+        ref.watch(folderDetailControllerProvider(widget.folderId));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final primaryColor = widget.folder?.uiColor ?? colorScheme.primary;
+
+    return PopScope(
+      canPop: !_isSearching && !_isSelectionMode,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_isSelectionMode) {
+          _clearSelection();
+        } else if (_isSearching) {
+          setState(() {
+            _isSearching = false;
+            _searchController.clear();
+            ref
+                .read(folderDetailControllerProvider(widget.folderId).notifier)
+                .search('');
+          });
+        }
+      },
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        floatingActionButton: _isSelectionMode
+            ? null
+            : FloatingActionButton(
+                backgroundColor: primaryColor,
+                foregroundColor: colorScheme.onPrimary,
+                child: const Icon(Icons.add),
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: colorScheme.surface,
+                    showDragHandle: true,
+                    builder: (_) => _AddLinkSheet(
+                        folderId: widget.folderId, primaryColor: primaryColor),
+                  );
+                },
+              ),
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: _isSearching ? 120 : 180,
+              pinned: true,
+              backgroundColor: _isSelectionMode
+                  ? colorScheme.primaryContainer
+                  : theme.scaffoldBackgroundColor,
+              leading: IconButton(
+                icon: Icon(
+                    _isSelectionMode
+                        ? Icons.close
+                        : (_isSearching
+                            ? Icons.arrow_back
+                            : Icons.arrow_back_ios_new),
+                    color: _isSelectionMode
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurface),
+                onPressed: () {
+                  if (_isSelectionMode) {
+                    _clearSelection();
+                  } else if (_isSearching) {
+                    setState(() {
+                      _isSearching = false;
+                      _searchController.clear();
+                      ref
+                          .read(folderDetailControllerProvider(widget.folderId)
+                              .notifier)
+                          .search('');
+                    });
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+              actions: _isSelectionMode
+                  ? [
+                      IconButton(
+                        icon: Icon(Icons.drive_file_move_outlined,
+                            color: colorScheme.onPrimaryContainer),
+                        onPressed: () => _showMoveSheet(context),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.delete_outline,
+                            color: colorScheme.error),
+                        onPressed: _deleteSelected,
+                      ),
+                      const SizedBox(width: 8),
+                    ]
+                  : [
+                      if (!_isSearching) ...[
+                        IconButton(
+                          icon:
+                              Icon(Icons.search, color: colorScheme.onSurface),
+                          onPressed: () => setState(() => _isSearching = true),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.sort, color: colorScheme.onSurface),
+                          onPressed: () {},
+                        ),
+                        const SizedBox(width: 8),
+                      ]
+                    ],
+
+              // --- FLEXIBLE SPACE: TITLE or SEARCH PILL ---
+              flexibleSpace: FlexibleSpaceBar(
+                centerTitle: true,
+                titlePadding: EdgeInsets.zero,
+                title: _isSelectionMode
+                    ? Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 60, bottom: 16),
+                          child: Text(
+                            "${_selectedIds.length} Selected",
+                            style: TextStyle(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: _isSearching
+                            ? SafeArea(
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Container(
+                                    height: 32, // --- HEIGHT: 32PX ---
+                                    margin: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 12),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          colorScheme.surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: TextField(
+                                      controller: _searchController,
+                                      autofocus: true,
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurface,
+                                        fontSize: 14,
+                                      ),
+                                      // --- VERTICAL ALIGNMENT ---
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      decoration: InputDecoration(
+                                        hintText: "Search...",
+                                        hintStyle:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: colorScheme.onSurface
+                                              .withValues(alpha: 0.5),
+                                          fontSize: 14,
+                                        ),
+                                        border: InputBorder.none,
+                                        // --- ZERO PADDING + DENSE = CENTERED ---
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        prefixIcon: Icon(Icons.search,
+                                            size: 18,
+                                            color:
+                                                colorScheme.onSurfaceVariant),
+                                      ),
+                                      onChanged: (val) {
+                                        ref
+                                            .read(
+                                                folderDetailControllerProvider(
+                                                        widget.folderId)
+                                                    .notifier)
+                                            .search(val);
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: 60, bottom: 16),
+                                  child: Text(
+                                    widget.folder?.title ?? 'Folder',
+                                    style: TextStyle(
+                                        color: colorScheme.onSurface,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                      ),
+                // Gradient Background
+                background: (_isSearching || _isSelectionMode)
+                    ? null
+                    : Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              primaryColor.withValues(alpha: 0.3),
+                              theme.scaffoldBackgroundColor,
+                            ],
+                          ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.folder_open,
+                            size: 80,
+                            color: primaryColor,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+
+            // --- LIST ---
+            linksState.when(
+              loading: () => const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator())),
+              error: (err, stack) => SliverFillRemaining(
+                  child: Center(child: Text('Error: $err'))),
+              data: (links) => AnimationLimiter(
+                child: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final link = links[index];
+                      final isSelected = _selectedIds.contains(link.id);
+
+                      return AnimationConfiguration.staggeredList(
+                        position: index,
+                        duration: const Duration(milliseconds: 375),
+                        child: SlideAnimation(
+                          verticalOffset: 50.0,
+                          child: FadeInAnimation(
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 8),
+                              tileColor: isSelected
+                                  ? colorScheme.primaryContainer
+                                      .withValues(alpha: 0.5)
+                                  : null,
+                              leading: isSelected
+                                  ? Icon(Icons.check_circle,
+                                      color: primaryColor)
+                                  : Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            colorScheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child:
+                                          Icon(Icons.link, color: primaryColor),
+                                    ),
+                              title: Text(
+                                link.title,
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                link.url,
+                                style: TextStyle(color: colorScheme.outline),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () {
+                                if (_isSelectionMode) {
+                                  _toggleSelection(link.id);
+                                } else {
+                                  _launchURL(context, link.url);
+                                }
+                              },
+                              onLongPress: () {
+                                if (!_isSelectionMode) {
+                                  _toggleSelection(link.id);
+                                } else {
+                                  _showLinkOptions(
+                                      context, ref, link, primaryColor);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    childCount: links.length,
+                  ),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 80)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchURL(BuildContext context, String urlString) async {
+    String finalUrl = urlString.trim();
+    if (!finalUrl.startsWith('http')) finalUrl = 'https://$finalUrl';
+    final uri = Uri.tryParse(finalUrl);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (context.mounted) _showPremiumSnackBar(context, "Invalid URL");
+    }
+  }
+}
+
+class _AddLinkSheet extends ConsumerStatefulWidget {
+  final String folderId;
+  final Color primaryColor;
+  final LinkModel? existingLink;
+
+  const _AddLinkSheet({
+    required this.folderId,
+    required this.primaryColor,
+    this.existingLink,
+  });
+
+  @override
+  ConsumerState<_AddLinkSheet> createState() => _AddLinkSheetState();
+}
+
+class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
+  late TextEditingController _titleController;
+  late TextEditingController _urlController;
+  late TextEditingController _descController;
+  late TextEditingController _tagsController;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final link = widget.existingLink;
+    _titleController = TextEditingController(text: link?.title ?? '');
+    _urlController = TextEditingController(text: link?.url ?? '');
+    _descController = TextEditingController(text: link?.description ?? '');
+    _tagsController = TextEditingController(text: link?.tags.join(', ') ?? '');
+  }
+
+  Future<void> _submit() async {
+    if (_titleController.text.isEmpty || _urlController.text.isEmpty) return;
+    setState(() => _isLoading = true);
+    final List<String> tags = _tagsController.text.isEmpty
+        ? []
+        : _tagsController.text.split(',').map((e) => e.trim()).toList();
+    final notifier =
+        ref.read(folderDetailControllerProvider(widget.folderId).notifier);
+    if (widget.existingLink != null) {
+      await notifier.editLink(
+        widget.existingLink!,
+        title: _titleController.text,
+        url: _urlController.text,
+        description: _descController.text,
+        tags: tags,
+      );
+    } else {
+      await notifier.addLink(
+        title: _titleController.text,
+        url: _urlController.text,
+        description: _descController.text,
+        tags: tags,
+      );
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, bottomPadding + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 20),
+          _buildTextField('Title', Icons.title, _titleController),
+          const SizedBox(height: 10),
+          _buildTextField('URL', Icons.link, _urlController),
+          const SizedBox(height: 10),
+          _buildTextField('Description', Icons.description, _descController),
+          const SizedBox(height: 10),
+          _buildTextField('Tags', Icons.tag, _tagsController),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+              onPressed: _isLoading ? null : _submit,
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.save),
+              label: Text(_isLoading ? "Saving..." : "Save"),
+              style: FilledButton.styleFrom(
+                backgroundColor: widget.primaryColor,
+                foregroundColor: Colors.white,
+              ))
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField(
+      String label, IconData icon, TextEditingController controller,
+      {int maxLines = 1}) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none),
+      ),
+    );
+  }
+}
