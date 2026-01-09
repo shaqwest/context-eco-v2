@@ -160,9 +160,8 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
               onTap: () async {
                 Navigator.pop(ctx);
                 await Clipboard.setData(ClipboardData(text: link.url));
-                if (context.mounted) {
+                if (context.mounted)
                   _showPremiumSnackBar(context, "URL Copied");
-                }
               },
             ),
             const Divider(indent: 16, endIndent: 16, height: 24),
@@ -222,7 +221,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   void _showMoveSheet(BuildContext context, {LinkModel? singleLink}) {
     final controller =
         ref.read(folderDetailControllerProvider(widget.folderId).notifier);
-    final availableFolders = controller.getAvailableFolders();
+    // 'availableFolders' is now fetched asynchronously inside FutureBuilder below
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -239,88 +238,162 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
           minChildSize: 0.4,
           maxChildSize: 0.9,
           builder: (context, scrollController) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Text(
-                      singleLink != null
-                          ? "Move Link"
-                          : "Move ${_selectedIds.length} Items",
-                      style: theme.textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Expanded(
-                    child: availableFolders.isEmpty
-                        ? Center(
-                            child: Text("No other folders",
-                                style: TextStyle(color: colorScheme.outline)))
-                        : ListView.separated(
-                            controller: scrollController,
-                            itemCount: availableFolders.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final folder = availableFolders[index];
-                              final folderColor = Color(folder.color);
-                              return GestureDetector(
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  if (singleLink != null) {
-                                    controller.moveLink(singleLink, folder.id);
-                                    _showPremiumSnackBar(
-                                        context, "Moved to ${folder.title}");
-                                  } else {
-                                    _moveSelected(folder.id);
-                                  }
+            // --- FIX: Wrapped in FutureBuilder to handle async data fetch ---
+            return FutureBuilder<List<FolderModel>>(
+              future: controller.getAvailableFolders(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                      child: Text("Error loading folders: ${snapshot.error}"));
+                }
+
+                final availableFolders = snapshot.data ?? [];
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Text(
+                          singleLink != null
+                              ? "Move Link"
+                              : "Move ${_selectedIds.length} Items",
+                          style: theme.textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: availableFolders.isEmpty
+                            ? Center(
+                                child: Text("No other folders",
+                                    style:
+                                        TextStyle(color: colorScheme.outline)))
+                            : ListView.separated(
+                                controller: scrollController,
+                                itemCount: availableFolders.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final folder = availableFolders[index];
+                                  final folderColor = Color(folder.color);
+                                  return GestureDetector(
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      if (singleLink != null) {
+                                        controller.moveLink(
+                                            singleLink, folder.id);
+                                        _showPremiumSnackBar(context,
+                                            "Moved to ${folder.title}");
+                                      } else {
+                                        _moveSelected(folder.id);
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.6),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                            color: colorScheme.outline
+                                                .withValues(alpha: 0.1)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: folderColor.withValues(
+                                                  alpha: 0.1),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(Icons.folder_rounded,
+                                                size: 32, color: folderColor),
+                                          ),
+                                          const SizedBox(width: 16),
+                                          Expanded(
+                                            child: Text(folder.title,
+                                                style: theme
+                                                    .textTheme.titleMedium
+                                                    ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.bold)),
+                                          ),
+                                          Icon(Icons.chevron_right,
+                                              color: colorScheme.outline),
+                                        ],
+                                      ),
+                                    ),
+                                  );
                                 },
-                                child: Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.surfaceContainerHighest
-                                        .withValues(alpha: 0.6),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                        color: colorScheme.outline
-                                            .withValues(alpha: 0.1)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: folderColor.withValues(
-                                              alpha: 0.1),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(Icons.folder_rounded,
-                                            size: 32, color: folderColor),
-                                      ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Text(folder.title,
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.bold)),
-                                      ),
-                                      Icon(Icons.chevron_right,
-                                          color: colorScheme.outline),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                              ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             );
           }),
+    );
+  }
+
+  void _showSortSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16.0),
+              child: Text("Sort By",
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text("Newest First"),
+              onTap: () {
+                ref
+                    .read(folderDetailControllerProvider(widget.folderId)
+                        .notifier)
+                    .sort(LinkSortOption.newest);
+                Navigator.pop(ctx);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.history_toggle_off),
+              title: const Text("Oldest First"),
+              onTap: () {
+                ref
+                    .read(folderDetailControllerProvider(widget.folderId)
+                        .notifier)
+                    .sort(LinkSortOption.oldest);
+                Navigator.pop(ctx);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.sort_by_alpha),
+              title: const Text("Name (A-Z)"),
+              onTap: () {
+                ref
+                    .read(folderDetailControllerProvider(widget.folderId)
+                        .notifier)
+                    .sort(LinkSortOption.az);
+                Navigator.pop(ctx);
+              },
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
     );
   }
 
@@ -472,7 +545,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                         color: colorScheme.onSurface,
                                         fontSize: 14,
                                       ),
-                                      // --- VERTICAL ALIGNMENT ---
                                       textAlignVertical:
                                           TextAlignVertical.center,
                                       decoration: InputDecoration(
@@ -484,9 +556,9 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                           fontSize: 14,
                                         ),
                                         border: InputBorder.none,
-                                        // --- ZERO PADDING + DENSE = CENTERED ---
                                         isDense: true,
-                                        contentPadding: EdgeInsets.zero,
+                                        contentPadding: EdgeInsets
+                                            .zero, // Zero padding for perfect center
                                         prefixIcon: Icon(Icons.search,
                                             size: 18,
                                             color:
@@ -518,7 +590,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                 ),
                               ),
                       ),
-                // Gradient Background
                 background: (_isSearching || _isSelectionMode)
                     ? null
                     : Container(

@@ -7,9 +7,9 @@ part 'folder_model.g.dart';
 
 @freezed
 class FolderModel with _$FolderModel {
+  // Required for custom methods
   const FolderModel._();
 
-  // --- SYSTEM CONSTANTS ---
   static const String inboxId = 'inbox';
 
   @HiveType(typeId: 0)
@@ -19,18 +19,46 @@ class FolderModel with _$FolderModel {
     @HiveField(2) required int iconCodePoint,
     @HiveField(3) required int color,
     @HiveField(4) required int itemsCount,
-    // Metadata
     @HiveField(5) @Default([]) List<String> tags,
     @HiveField(6) @Default('') String description,
     @HiveField(7) required DateTime createdAt,
     @HiveField(8) required DateTime updatedAt,
-    // Soft Delete
     @HiveField(9) DateTime? deletedAt,
   }) = _FolderModel;
 
   Color get uiColor => Color(color);
   IconData get icon => IconData(iconCodePoint, fontFamily: 'MaterialIcons');
-
-  // --- HELPER ---
   bool get isInbox => id == inboxId;
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'iconCodePoint': iconCodePoint,
+      'color': color,
+      'itemsCount': itemsCount,
+      'tags': tags,
+      'description': description,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
+      'deletedAt': deletedAt?.toIso8601String(),
+    };
+  }
+
+  factory FolderModel.fromMap(Map<String, dynamic> map) {
+    return FolderModel(
+      id: map['id'] as String,
+      title: map['title'] as String,
+      iconCodePoint: map['iconCodePoint'] as int,
+      color: map['color'] as int,
+      itemsCount: map['itemsCount'] as int,
+      tags: List<String>.from(map['tags'] ?? []),
+      description: map['description'] as String? ?? '',
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      updatedAt: DateTime.parse(map['updatedAt'] as String),
+      deletedAt: map['deletedAt'] != null
+          ? DateTime.parse(map['deletedAt'] as String)
+          : null,
+    );
+  }
 }

@@ -23,7 +23,7 @@ mixin _$LinkModel {
   @HiveField(2)
   String get url => throw _privateConstructorUsedError;
   @HiveField(3)
-  String get folderId => throw _privateConstructorUsedError; // Metadata
+  String get folderId => throw _privateConstructorUsedError;
   @HiveField(4)
   List<String> get tags => throw _privateConstructorUsedError;
   @HiveField(5)
@@ -31,8 +31,7 @@ mixin _$LinkModel {
   @HiveField(6)
   DateTime get createdAt => throw _privateConstructorUsedError;
   @HiveField(7)
-  DateTime get updatedAt =>
-      throw _privateConstructorUsedError; // Soft Delete (Nullable)
+  DateTime get updatedAt => throw _privateConstructorUsedError;
   @HiveField(8)
   DateTime? get deletedAt => throw _privateConstructorUsedError;
 
@@ -207,7 +206,7 @@ class __$$LinkModelImplCopyWithImpl<$Res>
 /// @nodoc
 
 @HiveType(typeId: 1)
-class _$LinkModelImpl implements _LinkModel {
+class _$LinkModelImpl extends _LinkModel {
   const _$LinkModelImpl(
       {@HiveField(0) required this.id,
       @HiveField(1) required this.title,
@@ -218,7 +217,8 @@ class _$LinkModelImpl implements _LinkModel {
       @HiveField(6) required this.createdAt,
       @HiveField(7) required this.updatedAt,
       @HiveField(8) this.deletedAt})
-      : _tags = tags;
+      : _tags = tags,
+        super._();
 
   @override
   @HiveField(0)
@@ -232,9 +232,7 @@ class _$LinkModelImpl implements _LinkModel {
   @override
   @HiveField(3)
   final String folderId;
-// Metadata
   final List<String> _tags;
-// Metadata
   @override
   @JsonKey()
   @HiveField(4)
@@ -254,7 +252,6 @@ class _$LinkModelImpl implements _LinkModel {
   @override
   @HiveField(7)
   final DateTime updatedAt;
-// Soft Delete (Nullable)
   @override
   @HiveField(8)
   final DateTime? deletedAt;
@@ -305,7 +302,7 @@ class _$LinkModelImpl implements _LinkModel {
       __$$LinkModelImplCopyWithImpl<_$LinkModelImpl>(this, _$identity);
 }
 
-abstract class _LinkModel implements LinkModel {
+abstract class _LinkModel extends LinkModel {
   const factory _LinkModel(
       {@HiveField(0) required final String id,
       @HiveField(1) required final String title,
@@ -316,6 +313,7 @@ abstract class _LinkModel implements LinkModel {
       @HiveField(6) required final DateTime createdAt,
       @HiveField(7) required final DateTime updatedAt,
       @HiveField(8) final DateTime? deletedAt}) = _$LinkModelImpl;
+  const _LinkModel._() : super._();
 
   @override
   @HiveField(0)
@@ -329,7 +327,7 @@ abstract class _LinkModel implements LinkModel {
   @override
   @HiveField(3)
   String get folderId;
-  @override // Metadata
+  @override
   @HiveField(4)
   List<String> get tags;
   @override
@@ -341,7 +339,7 @@ abstract class _LinkModel implements LinkModel {
   @override
   @HiveField(7)
   DateTime get updatedAt;
-  @override // Soft Delete (Nullable)
+  @override
   @HiveField(8)
   DateTime? get deletedAt;
   @override

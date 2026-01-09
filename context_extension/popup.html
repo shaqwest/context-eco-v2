@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles.css">
+  <title>Context App</title>
+</head>
+<body>
+
+  <div id="auth-overlay">
+    <div class="auth-content">
+      <div class="auth-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+      </div>
+      <h2>Welcome Back</h2>
+      <p>Sign in to sync your digital brain.</p>
+      
+      <button id="btn-google-login" class="btn-primary auth-btn">
+        <svg width="18" height="18" viewBox="0 0 18 18"><path d="M17.64 9.2c0-.637-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"></path><path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.715H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"></path><path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"></path><path d="M9 3.58c1.321 0 2.508.454 3.44 1.346l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"></path></svg>
+        Sign in with Google
+      </button>
+    </div>
+  </div>
+
+  <div class="view-container hidden">
+    
+    <header class="app-header">
+      <div class="logo-section">
+        <div class="logo-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+        </div>
+        <span class="logo-text">Context</span>
+      </div>
+      <button id="btn-options" class="icon-btn" aria-label="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </header>
+
+    <div class="toggle-wrapper">
+      <div id="mode-toggle" class="segmented-control">
+        <div class="toggle-pill"></div>
+        <button class="toggle-option active" data-mode="single">Link</button>
+        <button class="toggle-option" data-mode="batch">Batch</button>
+      </div>
+    </div>
+
+    <div class="form-content">
+      
+      <div id="section-single" class="mode-section active">
+        <div class="input-group">
+          <label>Title</label>
+          <input type="text" id="input-title" class="modern-input" placeholder="Page Title">
+        </div>
+      </div>
+
+      <div id="section-batch" class="mode-section">
+        <div class="batch-header">
+          <label>Tabs to Save</label>
+          <div class="batch-tools">
+            <span id="tab-count-badge" class="badge">0 selected</span>
+            <button id="btn-refresh" class="icon-btn-small" title="Refresh">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="tab-list" class="tab-list-container">
+          </div>
+      </div>
+
+      <div class="input-group">
+        <label>Folder</label>
+        <button id="folder-trigger" class="modern-select">
+          <div class="select-left">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="folder-icon"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            <span id="folder-name-display">Inbox</span>
+          </div>
+          <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="input-group">
+        <label>Tags</label>
+        <div id="tag-container" class="tag-input-container">
+          <input type="text" id="input-tags" class="tag-input-field" placeholder="Add tag...">
+        </div>
+        <div id="tag-suggestions" class="suggestions-list"></div>
+      </div>
+
+      <div class="input-group">
+        <label>Notes</label>
+        <textarea id="input-desc" class="modern-input" rows="3" placeholder="Add context..."></textarea>
+      </div>
+
+      <div style="height: 60px;"></div>
+    </div>
+
+    <div class="app-footer">
+      <div id="status-msg" class="status-message"></div>
+      <button id="btn-save" class="btn-primary full-width" disabled>
+        <span>Save Link</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="view-picker" class="overlay-view">
+    <div class="overlay-header">
+      <button id="btn-back-picker" class="icon-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <h3>Select Folder</h3>
+      <div style="width: 32px"></div>
+    </div>
+    
+    <div id="breadcrumbs" class="breadcrumbs"></div>
+
+    <div id="create-folder-bar" class="create-folder-bar hidden">
+       <input type="text" id="input-create-folder" class="modern-input" placeholder="New Folder Name">
+       <div class="create-actions">
+         <button id="btn-confirm-create" class="icon-btn-small success">✓</button>
+         <button id="btn-cancel-create" class="icon-btn-small danger">✕</button>
+       </div>
+    </div>
+
+    <div id="folder-list" class="folder-list"></div>
+
+    <div class="overlay-footer">
+      <button id="btn-create-folder" class="btn-text">+ New Folder</button>
+      <button id="btn-select-current" class="btn-secondary">Select Current</button>
+    </div>
+  </div>
+
+  <div id="view-settings" class="overlay-view">
+    <div class="overlay-header">
+      <button id="btn-back-settings" class="icon-btn">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <h3 id="settings-title">Settings</h3>
+      <div style="width: 32px"></div>
+    </div>
+    <div id="settings-content" class="settings-list"></div>
+  </div>
+
+  <script src="dist/popup.js"></script>
+</body>
+</html>

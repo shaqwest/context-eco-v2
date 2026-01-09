@@ -1,114 +1,88 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-import 'auth_controller.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../data/auth_repository.dart';
 
 class LoginScreen extends ConsumerWidget {
   const LoginScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authControllerProvider);
-    final isLoading = authState.isLoading;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF1E1E2C),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo / Icon
-            AnimationConfiguration.synchronized(
-              duration: const Duration(milliseconds: 1000),
-              child: FadeInAnimation(
-                child: Container(
+      backgroundColor: colorScheme.surface,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Logo Section
+                Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6C63FF).withValues(alpha: 0.1),
+                    color: colorScheme.primaryContainer,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.grid_view_rounded,
-                    size: 64,
-                    color: Color(0xFF6C63FF),
-                  ),
+                  child: Icon(Icons.layers,
+                      size: 64, color: colorScheme.onPrimaryContainer),
                 ),
-              ),
-            ),
-            const SizedBox(height: 40),
+                const SizedBox(height: 32),
 
-            // Title
-            const AnimationConfiguration.synchronized(
-              duration: Duration(milliseconds: 1200),
-              child: FadeInAnimation(
-                child: Text(
-                  'CONTEXT',
-                  style: TextStyle(
+                Text(
+                  'Context',
+                  style: GoogleFonts.poppins(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 4,
-                    color: Colors.white,
+                    color: colorScheme.onSurface,
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  'Organize your digital life.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+
+                const SizedBox(height: 64),
+
+                // Sign In Button
+                FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      await ref.read(authRepositoryProvider).signInWithGoogle();
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Login Failed: $e')),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons
+                      .login), // You can use a Google logo asset here if available
+                  label: const Text("Sign in with Google"),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 56),
+                    textStyle: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'v1.1.0 (Cloud Sync)',
+                  style: TextStyle(color: colorScheme.outline, fontSize: 12),
+                ),
+              ],
             ),
-            const SizedBox(height: 80),
-
-            // Login Button
-            if (isLoading)
-              const CircularProgressIndicator(color: Color(0xFF6C63FF))
-            else
-              AnimationConfiguration.synchronized(
-                duration: const Duration(milliseconds: 1500),
-                child: FadeInAnimation(
-                  child: ScaleAnimation(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        ref
-                            .read(authControllerProvider.notifier)
-                            .signInWithGoogle();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                        elevation: 5,
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.login_rounded), // Or a Google Logo asset
-                          SizedBox(width: 12),
-                          Text(
-                            'Login',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            if (authState.hasError)
-              Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Text(
-                  'Error: ${authState.error}',
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );

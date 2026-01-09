@@ -1,154 +1,198 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:context_app_v2/features/auth/presentation/auth_controller.dart';
-import 'package:context_app_v2/core/theme/theme_controller.dart';
+import 'package:context_app_v2/features/auth/data/auth_repository.dart';
+
+// --- THEME STATE ---
+// A simple provider to hold the current theme mode.
+final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeControllerProvider);
     final user = FirebaseAuth.instance.currentUser;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final currentThemeMode = ref.watch(themeModeProvider);
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Settings'),
         centerTitle: true,
+        backgroundColor: Colors.transparent,
       ),
       body: ListView(
+        padding: const EdgeInsets.all(24),
         children: [
-          const SizedBox(height: 20),
-
-          // --- ACCOUNT SECTION ---
-          const _SectionHeader(title: 'Account'),
-          ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            leading: CircleAvatar(
-              radius: 28, // Premium Size
-              backgroundColor: colorScheme.primary,
-              backgroundImage:
-                  user?.photoURL != null ? NetworkImage(user!.photoURL!) : null,
-              child: user?.photoURL == null
-                  ? Text((user?.displayName ?? 'U')[0].toUpperCase(),
-                      style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onPrimary))
-                  : null,
-            ),
-            title: Text(
-              user?.displayName ?? 'User',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(user?.email ?? 'No email linked'),
-            trailing: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Free Plan',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onPrimaryContainer,
+          // --- 1. USER PROFILE SECTION ---
+          Center(
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 50,
+                  backgroundColor: colorScheme.primaryContainer,
+                  backgroundImage: user?.photoURL != null
+                      ? NetworkImage(user!.photoURL!)
+                      : null,
+                  child: user?.photoURL == null
+                      ? Text(user?.email?[0].toUpperCase() ?? 'U',
+                          style: TextStyle(
+                              fontSize: 32,
+                              color: colorScheme.onPrimaryContainer))
+                      : null,
                 ),
-              ),
-            ),
-          ),
-
-          const Divider(indent: 20, endIndent: 20),
-
-          // --- APPEARANCE SECTION ---
-          const _SectionHeader(title: 'Appearance'),
-          Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  label: Text('Auto'),
-                  icon: Icon(Icons.brightness_auto),
+                const SizedBox(height: 16),
+                Text(
+                  user?.displayName ?? 'User',
+                  style: theme.textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  label: Text('Light'),
-                  icon: Icon(Icons.wb_sunny),
+                Text(
+                  user?.email ?? '',
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: colorScheme.outline),
                 ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  label: Text('Dark'),
-                  icon: Icon(Icons.dark_mode),
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    "Free Plan",
+                    style: TextStyle(
+                      color: colorScheme.onTertiaryContainer,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
               ],
-              selected: {themeMode},
-              onSelectionChanged: (Set<ThemeMode> newSelection) {
-                ref
-                    .read(themeControllerProvider.notifier)
-                    .setTheme(newSelection.first);
-              },
-            ),
-          ),
-
-          const Divider(indent: 20, endIndent: 20),
-
-          // --- ABOUT SECTION ---
-          const _SectionHeader(title: 'About'),
-          const ListTile(
-            contentPadding: EdgeInsets.symmetric(horizontal: 24),
-            leading: Icon(Icons.info_outline),
-            title: Text('Version'),
-            trailing: Text(
-              '1.0.0',
-              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
 
           const SizedBox(height: 40),
 
-          // --- SIGN OUT ---
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: FilledButton.tonalIcon(
-              onPressed: () async {
-                await ref.read(authControllerProvider.notifier).signOut();
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: colorScheme.errorContainer,
-                foregroundColor: colorScheme.onErrorContainer,
-                minimumSize: const Size.fromHeight(50),
-              ),
-              icon: const Icon(Icons.logout),
-              label: const Text('Sign Out'),
+          // --- 2. APPEARANCE SECTION ---
+          Text("Appearance",
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              children: [
+                // Segmented Button for Theme
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                        icon: Icon(Icons.brightness_auto),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                        icon: Icon(Icons.wb_sunny),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                        icon: Icon(Icons.nights_stay),
+                      ),
+                    ],
+                    selected: {currentThemeMode},
+                    onSelectionChanged: (Set<ThemeMode> newSelection) {
+                      ref.read(themeModeProvider.notifier).state =
+                          newSelection.first;
+                    },
+                    style: ButtonStyle(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      shape: WidgetStateProperty.all(
+                        RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // --- 3. ABOUT SECTION ---
+          Text("About",
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text("Version"),
+                  trailing: const Text("1.1.0"),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text("Privacy Policy"),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    // Launch URL logic here
+                  },
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 40),
+
+          // --- 4. LOGOUT BUTTON ---
+          FilledButton.icon(
+            onPressed: () {
+              // Sign out logic
+              ref.read(authRepositoryProvider).signOut();
+              // Note: The AuthGate in main.dart will automatically redirect to LoginScreen
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
+              minimumSize: const Size.fromHeight(56),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+            ),
+            icon: const Icon(Icons.logout),
+            label: const Text("Log Out"),
+          ),
+
+          const SizedBox(height: 20),
+          Center(
+            child: Text(
+              "Context App • 2024",
+              style: TextStyle(
+                  color: colorScheme.outline.withValues(alpha: 0.5),
+                  fontSize: 12),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-        ),
       ),
     );
   }

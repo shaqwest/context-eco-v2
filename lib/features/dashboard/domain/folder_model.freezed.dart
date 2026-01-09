@@ -25,7 +25,7 @@ mixin _$FolderModel {
   @HiveField(3)
   int get color => throw _privateConstructorUsedError;
   @HiveField(4)
-  int get itemsCount => throw _privateConstructorUsedError; // Metadata
+  int get itemsCount => throw _privateConstructorUsedError;
   @HiveField(5)
   List<String> get tags => throw _privateConstructorUsedError;
   @HiveField(6)
@@ -33,8 +33,7 @@ mixin _$FolderModel {
   @HiveField(7)
   DateTime get createdAt => throw _privateConstructorUsedError;
   @HiveField(8)
-  DateTime get updatedAt =>
-      throw _privateConstructorUsedError; // Soft Delete (Nullable)
+  DateTime get updatedAt => throw _privateConstructorUsedError;
   @HiveField(9)
   DateTime? get deletedAt => throw _privateConstructorUsedError;
 
@@ -252,9 +251,7 @@ class _$FolderModelImpl extends _FolderModel {
   @override
   @HiveField(4)
   final int itemsCount;
-// Metadata
   final List<String> _tags;
-// Metadata
   @override
   @JsonKey()
   @HiveField(5)
@@ -274,7 +271,6 @@ class _$FolderModelImpl extends _FolderModel {
   @override
   @HiveField(8)
   final DateTime updatedAt;
-// Soft Delete (Nullable)
   @override
   @HiveField(9)
   final DateTime? deletedAt;
@@ -357,7 +353,7 @@ abstract class _FolderModel extends FolderModel {
   @override
   @HiveField(4)
   int get itemsCount;
-  @override // Metadata
+  @override
   @HiveField(5)
   List<String> get tags;
   @override
@@ -369,7 +365,7 @@ abstract class _FolderModel extends FolderModel {
   @override
   @HiveField(8)
   DateTime get updatedAt;
-  @override // Soft Delete (Nullable)
+  @override
   @HiveField(9)
   DateTime? get deletedAt;
   @override

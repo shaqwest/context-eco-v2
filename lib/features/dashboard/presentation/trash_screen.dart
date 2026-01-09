@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:context_app_v2/features/dashboard/data/hive_dashboard_repository.dart';
+// CRITICAL: Import Firestore Repo
+import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
-import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart'; // REQUIRED import
+import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 
-// Provider to fetch deleted items
 final trashProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
   final repo = ref.watch(dashboardRepositoryProvider);
   return repo.getTrashedItems();
@@ -95,15 +95,10 @@ class TrashScreen extends ConsumerWidget {
                       tooltip: "Restore",
                       color: colorScheme.primary,
                       onPressed: () async {
-                        // 1. Restore in DB
                         await ref
                             .read(dashboardRepositoryProvider)
                             .restoreItem(item);
-
-                        // 2. Refresh Trash List (UI Update)
                         ref.invalidate(trashProvider);
-
-                        // 3. CRITICAL: Force Dashboard to refresh so the folder reappears
                         ref.invalidate(dashboardControllerProvider);
 
                         if (context.mounted) {

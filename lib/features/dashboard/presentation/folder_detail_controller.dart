@@ -1,8 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:context_app_v2/features/dashboard/data/hive_dashboard_repository.dart';
+// CRITICAL: Import Firestore Repo
+import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
-// --- IMPORT DASHBOARD CONTROLLER ---
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 
 part 'folder_detail_controller.g.dart';
@@ -23,14 +23,17 @@ class FolderDetailController extends _$FolderDetailController {
 
   Future<List<LinkModel>> _fetchLinks(String folderId) async {
     final repository = ref.watch(dashboardRepositoryProvider);
-    final links = repository.getLinks(folderId);
+    final links = await repository.getLinks(folderId); // Await Firestore
     links.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return links;
   }
 
-  List<FolderModel> getAvailableFolders() {
+  // Note: This might need AsyncValue in UI if folders aren't cached,
+  // but for now we assume they load fast.
+  Future<List<FolderModel>> getAvailableFolders() async {
     final repository = ref.read(dashboardRepositoryProvider);
-    return repository.getFolders().where((f) => f.id != _folderId).toList();
+    final folders = await repository.getFolders();
+    return folders.where((f) => f.id != _folderId).toList();
   }
 
   void search(String query) {
@@ -66,8 +69,6 @@ class FolderDetailController extends _$FolderDetailController {
     state = AsyncValue.data(sorted);
   }
 
-  // --- CRUD OPERATIONS ---
-
   Future<void> addLink(
       {required String title,
       required String url,
@@ -88,10 +89,7 @@ class FolderDetailController extends _$FolderDetailController {
     );
     await repository.addLink(newLink);
 
-    // 1. Refresh Local List
     await _refresh();
-
-    // 2. Refresh Dashboard (Update Counts)
     ref.invalidate(dashboardControllerProvider);
   }
 
@@ -121,8 +119,6 @@ class FolderDetailController extends _$FolderDetailController {
     ref.invalidate(dashboardControllerProvider);
   }
 
-  // --- DELETE LOGIC ---
-
   Future<void> deleteLink(String linkId) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.softDeleteLink(linkId);
@@ -130,8 +126,6 @@ class FolderDetailController extends _$FolderDetailController {
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
   }
-
-  // --- BATCH ACTIONS ---
 
   Future<void> deleteLinks(Set<String> linkIds) async {
     final repository = ref.read(dashboardRepositoryProvider);

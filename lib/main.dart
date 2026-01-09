@@ -1,74 +1,96 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-
-import 'core/router/app_router.dart';
+import 'package:go_router/go_router.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
-import 'core/theme/theme_controller.dart'; // Import this!
 
-import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
-import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+import 'features/dashboard/presentation/dashboard_screen.dart';
+import 'features/dashboard/presentation/folder_detail_screen.dart';
+// --- CRITICAL FIX: Point to the 'settings' folder, not 'dashboard' ---
+import 'features/settings/presentation/settings_screen.dart';
+import 'features/dashboard/domain/folder_model.dart';
+import 'features/auth/presentation/login_screen.dart';
+import 'features/auth/data/auth_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  await Hive.initFlutter();
-
-  Hive.registerAdapter(FolderModelImplAdapter());
-  Hive.registerAdapter(LinkModelImplAdapter());
-
-  await Hive.openBox<FolderModel>('folders');
-  await Hive.openBox<LinkModel>('links');
-
-  // --- NEW: Open Settings Box ---
-  await Hive.openBox('settings');
-
-  // await MockDataGenerator.regenerate();
-
-  runApp(const ProviderScope(child: ContextApp()));
+  runApp(const ProviderScope(child: MyApp()));
 }
 
-class ContextApp extends ConsumerWidget {
-  const ContextApp({super.key});
+final routerProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authStateProvider);
+
+  return GoRouter(
+    initialLocation: '/',
+    redirect: (context, state) {
+      final isLoggedIn = authState.value != null;
+      final isLoggingIn = state.uri.path == '/login';
+
+      if (!isLoggedIn && !isLoggingIn) return '/login';
+      if (isLoggedIn && isLoggingIn) return '/';
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const DashboardScreen(),
+      ),
+      GoRoute(
+        path: '/folder/:fid',
+        name: 'folder_detail',
+        builder: (context, state) {
+          final fid = state.pathParameters['fid']!;
+          final folder = state.extra as FolderModel?;
+          return FolderDetailScreen(folderId: fid, folder: folder);
+        },
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+    ],
+  );
+});
+
+class MyApp extends ConsumerWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(goRouterProvider);
-    // --- NEW: Watch Theme ---
-    final themeMode = ref.watch(themeControllerProvider);
+    final router = ref.watch(routerProvider);
+    // This will now work because the import is correct
+    final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(
-      title: 'Context',
+      title: 'Context V2',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6C63FF),
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF8F9FE),
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6C63FF),
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFF121212),
+      ),
+      themeMode: themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,
-
-      // --- NEW: Theme Config ---
-      themeMode: themeMode, // This switches it live!
-
-      // Light Theme
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorSchemeSeed: const Color(0xFF6C63FF),
-        scaffoldBackgroundColor: const Color(0xFFF5F5FA),
-      ),
-
-      // Dark Theme (Our Command Center Vibe)
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF1E1E2C),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF6C63FF),
-          secondary: Color(0xFF00B894),
-          surface: Color(0xFF2D2D3A),
-        ),
-      ),
     );
   }
 }

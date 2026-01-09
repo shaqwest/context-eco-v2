@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { padding: 20px; font-family: 'Segoe UI', sans-serif; background: #1e1e1e; color: white; width: 400px; }
+    h2 { color: #00bcd4; margin-top: 0; }
+    p { color: #ccc; font-size: 14px; }
+    input { width: 100%; padding: 10px; margin: 10px 0; background: #2d2d2d; border: 1px solid #444; color: white; border-radius: 4px; box-sizing: border-box; }
+    button { padding: 10px 20px; background: #00bcd4; border: none; cursor: pointer; color: black; font-weight: bold; border-radius: 4px; width: 100%; }
+    button:hover { background-color: #00acc1; }
+    .success { color: #4caf50; margin-top: 10px; display: none; text-align: center; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>Link Context App</h2>
+  <p>1. Open Context App on your phone.<br>2. Go to Settings > Link Chrome Extension.<br>3. Paste your User ID below.</p>
+  
+  <input type="text" id="userId" placeholder="Paste User ID here...">
+  <button id="save">Connect Satellite</button>
+  <div id="status" class="success">Connected! ✅</div>
+
+  <script src="options.js"></script>
+</body>
+</html>

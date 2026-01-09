@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "esbuild": "^0.27.2",
+    "firebase": "^12.7.0"
+  }
+}

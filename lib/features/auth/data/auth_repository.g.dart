@@ -6,7 +6,7 @@ part of 'auth_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$authRepositoryHash() => r'8de7551dd8d5cf19620f5a8e70af7b60890a39b5';
+String _$authRepositoryHash() => r'05b3f0a7db69fc5073a90ab4064eb47d0b3981e2';
 
 /// See also [authRepository].
 @ProviderFor(authRepository)
@@ -21,7 +21,7 @@ final authRepositoryProvider = AutoDisposeProvider<AuthRepository>.internal(
 );
 
 typedef AuthRepositoryRef = AutoDisposeProviderRef<AuthRepository>;
-String _$authStateHash() => r'c88cb36d6c93a5c7df685b2918f2d0f0710965a0';
+String _$authStateHash() => r'132c5c557707d07a9765c35ab6e56b9b31e15981';
 
 /// See also [authState].
 @ProviderFor(authState)

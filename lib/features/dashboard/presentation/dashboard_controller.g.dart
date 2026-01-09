@@ -7,7 +7,7 @@ part of 'dashboard_controller.dart';
 // **************************************************************************
 
 String _$dashboardControllerHash() =>
-    r'90039a59dcd1a726753317f962fb9a75c04b7e42';
+    r'c376fd2fcc605a548a7da08ad12bc9c1b55d1218';
 
 /// See also [DashboardController].
 @ProviderFor(DashboardController)
