@@ -9,6 +9,9 @@ part 'folder_model.g.dart';
 class FolderModel with _$FolderModel {
   const FolderModel._();
 
+  // --- SYSTEM CONSTANTS ---
+  static const String inboxId = 'inbox';
+
   @HiveType(typeId: 0)
   const factory FolderModel({
     @HiveField(0) required String id,
@@ -21,10 +24,13 @@ class FolderModel with _$FolderModel {
     @HiveField(6) @Default('') String description,
     @HiveField(7) required DateTime createdAt,
     @HiveField(8) required DateTime updatedAt,
-    // Soft Delete (Nullable)
+    // Soft Delete
     @HiveField(9) DateTime? deletedAt,
   }) = _FolderModel;
 
   Color get uiColor => Color(color);
   IconData get icon => IconData(iconCodePoint, fontFamily: 'MaterialIcons');
+
+  // --- HELPER ---
+  bool get isInbox => id == inboxId;
 }

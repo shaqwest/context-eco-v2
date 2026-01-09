@@ -26,6 +26,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
 
   void _toggleSelection(String id) {
+    // PROTECT INBOX: Cannot select Inbox
+    if (id == FolderModel.inboxId) return;
+
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
@@ -123,7 +126,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, stack) => Center(child: Text('Error: $err')),
             data: (data) {
-              // --- ACCESSING FOLDERS FROM NEW STATE ---
               final allFolders = data.folders;
               final allLinks = data.allLinks;
 
@@ -201,8 +203,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           (context, index) {
                             final folder = visibleFolders[index];
                             final isSelected = _selectedIds.contains(folder.id);
-
-                            // --- LIVE COUNT CALCULATION ---
                             final activeCount = allLinks
                                 .where((l) => l.folderId == folder.id)
                                 .length;
@@ -215,7 +215,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 child: FadeInAnimation(
                                   child: _InboxItem(
                                     folder: folder,
-                                    // Pass calculated count
                                     itemCount: activeCount,
                                     isSelected: isSelected,
                                     isSelectionMode: _isSelectionMode,
@@ -251,7 +250,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-// ... (Keep _InboxSearchBar as is) ...
+// ... (Keep _InboxSearchBar) ...
 class _InboxSearchBar extends ConsumerWidget {
   final VoidCallback onOpenDrawer;
 
@@ -308,7 +307,7 @@ class _InboxSearchBar extends ConsumerWidget {
 
 class _InboxItem extends ConsumerWidget {
   final FolderModel folder;
-  final int itemCount; // Added Item Count
+  final int itemCount;
   final bool isSelected;
   final bool isSelectionMode;
   final VoidCallback onEdit;
@@ -317,7 +316,7 @@ class _InboxItem extends ConsumerWidget {
 
   const _InboxItem({
     required this.folder,
-    required this.itemCount, // Required
+    required this.itemCount,
     required this.isSelected,
     required this.isSelectionMode,
     required this.onEdit,
@@ -328,10 +327,9 @@ class _InboxItem extends ConsumerWidget {
   String _formatTime(DateTime date) {
     final now = DateTime.now();
     final diff = now.difference(date);
-    if (diff.inDays < 1) {
+    if (diff.inDays < 1)
       return "${date.hour}:${date.minute.toString().padLeft(2, '0')}";
-    }
-    if (diff.inDays < 7) {
+    if (diff.inDays < 7)
       return [
         'Mon',
         'Tue',
@@ -341,7 +339,6 @@ class _InboxItem extends ConsumerWidget {
         'Sat',
         'Sun'
       ][date.weekday - 1];
-    }
     return "${[
       'Jan',
       'Feb',
@@ -358,11 +355,60 @@ class _InboxItem extends ConsumerWidget {
     ][date.month - 1]} ${date.day}";
   }
 
-  // Format count text
   String get _countText {
     if (itemCount == 0) return "No items";
     if (itemCount == 1) return "1 item";
     return "$itemCount items";
+  }
+
+  void _showOptions(BuildContext context, WidgetRef ref) {
+    // IMMORTALITY CHECK: If Inbox, do nothing or show safe options
+    if (folder.isInbox) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text("The Inbox cannot be modified."),
+        backgroundColor: Theme.of(context).colorScheme.inverseSurface,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ));
+      return;
+    }
+
+    if (isSelectionMode) {
+      onSelect();
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text("Edit Folder"),
+              onTap: () {
+                Navigator.pop(ctx);
+                onEdit();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete, color: Colors.redAccent),
+              title: const Text("Delete Folder",
+                  style: TextStyle(color: Colors.redAccent)),
+              onTap: () {
+                Navigator.pop(ctx);
+                ref
+                    .read(dashboardControllerProvider.notifier)
+                    .deleteFolder(folder.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -374,7 +420,7 @@ class _InboxItem extends ConsumerWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        onLongPress: isSelectionMode ? null : () => onSelect(),
+        onLongPress: () => _showOptions(context, ref),
         child: Container(
           color: isSelected
               ? colorScheme.primaryContainer.withValues(alpha: 0.5)
@@ -398,7 +444,11 @@ class _InboxItem extends ConsumerWidget {
                     color: folder.uiColor.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(folder.icon, color: folder.uiColor, size: 24),
+                  child: Icon(
+                      // VISUALS: Different icon for Inbox
+                      folder.isInbox ? Icons.inbox_rounded : folder.icon,
+                      color: folder.uiColor,
+                      size: 24),
                 ),
               const SizedBox(width: 16),
               Expanded(
@@ -430,7 +480,7 @@ class _InboxItem extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _countText, // Use dynamic count text
+                      _countText,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),

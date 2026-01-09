@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../domain/folder_model.dart';
@@ -11,21 +12,36 @@ class HiveDashboardRepository {
 
   HiveDashboardRepository(this._folderBox, this._linkBox);
 
+  // --- AUTO-GENESIS: Ensure Inbox Exists ---
+  Future<void> ensureInboxExists() async {
+    if (!_folderBox.containsKey(FolderModel.inboxId)) {
+      final inbox = FolderModel(
+        id: FolderModel.inboxId,
+        title: 'Inbox',
+        iconCodePoint: Icons.inbox.codePoint,
+        color: 0xFF2196F3, // System Blue
+        itemsCount: 0,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+        description: 'Default landing for new links',
+      );
+      await _folderBox.put(FolderModel.inboxId, inbox);
+    }
+  }
+
   // --- READ (Active Only) ---
   List<FolderModel> getFolders() {
     return _folderBox.values.where((f) => f.deletedAt == null).toList();
   }
 
-  // Used by FolderDetailScreen
+  List<LinkModel> getAllActiveLinks() {
+    return _linkBox.values.where((l) => l.deletedAt == null).toList();
+  }
+
   List<LinkModel> getLinks(String folderId) {
     return _linkBox.values
         .where((l) => l.folderId == folderId && l.deletedAt == null)
         .toList();
-  }
-
-  // --- NEW: Used by Dashboard for Live Counting ---
-  List<LinkModel> getAllActiveLinks() {
-    return _linkBox.values.where((l) => l.deletedAt == null).toList();
   }
 
   // --- READ (Trash Only) ---
@@ -87,7 +103,6 @@ class HiveDashboardRepository {
     }
   }
 
-  // --- RESTORE ---
   Future<void> restoreItem(dynamic item) async {
     if (item is FolderModel) {
       await _folderBox.put(item.id, item.copyWith(deletedAt: null));

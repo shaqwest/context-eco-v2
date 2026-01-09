@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 part 'dashboard_controller.g.dart';
 
-// --- NEW STATE CLASS ---
 class DashboardState {
   final List<FolderModel> folders;
   final List<LinkModel> allLinks;
@@ -17,15 +16,31 @@ class DashboardState {
 @riverpod
 class DashboardController extends _$DashboardController {
   @override
-  FutureOr<DashboardState> build() {
+  FutureOr<DashboardState> build() async {
+    // 1. Ensure Inbox Exists on Boot
+    final repository = ref.watch(dashboardRepositoryProvider);
+    await repository.ensureInboxExists();
+
     return _fetchData();
   }
 
-  // Fetch BOTH folders and links
   Future<DashboardState> _fetchData() async {
     final repository = ref.watch(dashboardRepositoryProvider);
-    final folders = repository.getFolders();
+    var folders = repository.getFolders();
     final links = repository.getAllActiveLinks();
+
+    // 2. PIN TO TOP LOGIC
+    // Sort normally first (e.g. A-Z or Date) - assuming A-Z for now as base
+    folders
+        .sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+
+    // Find Inbox
+    final inboxIndex = folders.indexWhere((f) => f.isInbox);
+    if (inboxIndex != -1) {
+      final inbox = folders.removeAt(inboxIndex);
+      folders.insert(0, inbox); // Force to Index 0
+    }
+
     return DashboardState(folders: folders, allLinks: links);
   }
 
@@ -69,7 +84,10 @@ class DashboardController extends _$DashboardController {
   Future<void> deleteFolders(Set<String> folderIds) async {
     final repository = ref.read(dashboardRepositoryProvider);
     for (var id in folderIds) {
-      await repository.deleteFolder(id);
+      // Prevent deleting Inbox via batch actions too
+      if (id != FolderModel.inboxId) {
+        await repository.deleteFolder(id);
+      }
     }
     state = AsyncValue.data(await _fetchData());
   }
