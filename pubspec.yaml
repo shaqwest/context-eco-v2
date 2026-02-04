@@ -9,7 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  
+
+  # Share Intent
+  receive_sharing_intent: ^1.8.1 
+
   # Core Logic
   flutter_riverpod: ^2.4.9
   riverpod_annotation: ^2.3.3

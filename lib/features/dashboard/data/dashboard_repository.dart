@@ -1,0 +1,137 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
+import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+
+final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
+  return DashboardRepository(FirebaseFirestore.instance, FirebaseAuth.instance);
+});
+
+class DashboardRepository {
+  final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
+
+  DashboardRepository(this._firestore, this._auth);
+
+  String get _userId => _auth.currentUser?.uid ?? '';
+
+  // --- FOLDERS ---
+
+  Future<List<FolderModel>> fetchFolders() async {
+    if (_userId.isEmpty) return [];
+
+    final snapshot = await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_folders')
+        .where('deletedAt', isNull: true) // Only active folders
+        .get();
+
+    return snapshot.docs.map((doc) => FolderModel.fromMap(doc.data())).toList();
+  }
+
+  Future<void> createFolder({
+    required String title,
+    required int color,
+    required int iconCodePoint,
+  }) async {
+    if (_userId.isEmpty) return;
+
+    final docRef = _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_folders')
+        .doc();
+
+    final folder = FolderModel(
+      id: docRef.id,
+      title: title,
+      iconCodePoint: iconCodePoint,
+      color: color,
+      itemsCount: 0,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      deletedAt: null,
+    );
+
+    await docRef.set(folder.toMap());
+  }
+
+  Future<void> updateFolder(String folderId,
+      {String? title, int? color}) async {
+    if (_userId.isEmpty) return;
+
+    final updates = <String, dynamic>{
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    if (title != null) updates['title'] = title;
+    if (color != null) updates['color'] = color;
+
+    await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_folders')
+        .doc(folderId)
+        .update(updates);
+  }
+
+  Future<void> deleteFolder(String folderId) async {
+    if (_userId.isEmpty) return;
+
+    // Soft delete
+    await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_folders')
+        .doc(folderId)
+        .update({
+      'deletedAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  // --- LINKS (NEW) ---
+
+  Future<List<LinkModel>> fetchLinks() async {
+    if (_userId.isEmpty) return [];
+
+    final snapshot = await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_links')
+        .where('deletedAt', isNull: true)
+        .get();
+
+    return snapshot.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
+  }
+
+  Future<void> createLink({
+    required String title,
+    required String url,
+    required String folderId,
+    String? description,
+    List<String>? tags,
+  }) async {
+    if (_userId.isEmpty) return;
+
+    final docRef = _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_links')
+        .doc();
+
+    final link = LinkModel(
+      id: docRef.id,
+      title: title,
+      url: url,
+      folderId: folderId,
+      description: description ?? '',
+      tags: tags ?? [],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      deletedAt: null,
+    );
+
+    await docRef.set(link.toMap());
+  }
+}

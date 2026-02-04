@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/dashboard/presentation/folder_detail_screen.dart';
-// --- CRITICAL FIX: Point to the 'settings' folder, not 'dashboard' ---
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/dashboard/domain/folder_model.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/data/auth_repository.dart';
+
+// --- NEW IMPORTS ---
+import 'features/share/presentation/bulk_import_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,12 +51,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final fid = state.pathParameters['fid']!;
           final folder = state.extra as FolderModel?;
+          // Note: FolderDetailScreen needs to handle query parameter 'importUrl'
+          // if you want the modal to open automatically.
           return FolderDetailScreen(folderId: fid, folder: folder);
         },
       ),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+
+      // --- NEW SHARE ROUTES ---
+      GoRoute(
+        path: '/add_link',
+        name: 'add_link_screen',
+        redirect: (context, state) {
+          // Redirect single link share to Inbox, passing URL as query param
+          final url = state.extra as String;
+          return '/folder/inbox?importUrl=${Uri.encodeComponent(url)}';
+        },
+      ),
+      GoRoute(
+        path: '/bulk_import',
+        name: 'bulk_import_screen',
+        builder: (context, state) {
+          final urls = state.extra as List<String>;
+          return BulkImportScreen(urls: urls);
+        },
       ),
     ],
   );
@@ -67,7 +89,6 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
-    // This will now work because the import is correct
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp.router(

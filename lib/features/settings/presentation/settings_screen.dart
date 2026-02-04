@@ -145,10 +145,10 @@ class SettingsScreen extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.info_outline),
-                  title: const Text("Version"),
-                  trailing: const Text("1.1.0"),
+                const ListTile(
+                  leading: Icon(Icons.info_outline),
+                  title: Text("Version"),
+                  trailing: Text("1.1.0"),
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(

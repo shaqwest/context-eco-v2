@@ -4,13 +4,15 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:url_launcher/url_launcher.dart'; // REQUIRED IMPORT
+import 'package:url_launcher/url_launcher.dart';
 
-import 'package:context_app_v2/features/auth/data/auth_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:context_app_v2/features/dashboard/presentation/trash_screen.dart';
+
+// --- NEW IMPORT ---
+import 'package:context_app_v2/features/share/presentation/share_controller.dart';
 
 final dashboardSearchQueryProvider =
     StateProvider.autoDispose<String>((ref) => '');
@@ -28,6 +30,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   // Selection State
   final Set<String> _selectedIds = {};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    // --- INIT SHARE LISTENER ---
+    // Listen for incoming shares when Dashboard loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(shareControllerProvider).init(context);
+    });
+  }
 
   void _toggleSelection(String id) {
     if (id == FolderModel.inboxId) return; // Protect Inbox
@@ -413,11 +425,6 @@ class _InboxSearchBar extends ConsumerWidget {
           ),
           Expanded(
             child: TextField(
-              // Fix: Init controller with current state if needed,
-              // or just use onChanged. Since it's a stateless widget rebuild,
-              // using a controller requires a stateful wrapper or hooks.
-              // For simple search, onChanged is fine, but we need to handle text clearing.
-              // To keep it simple, we just use onChanged for now.
               onChanged: (val) {
                 ref.read(dashboardSearchQueryProvider.notifier).state = val;
               },
@@ -453,6 +460,11 @@ class _InboxSearchBar extends ConsumerWidget {
   }
 }
 
+// ... _InboxItem, _DashboardDrawer, _FolderSheet classes remain the same as your existing file ...
+// (I will assume you can keep the rest of the existing classes in this file as they were not modified by this feature)
+// Just ensure the _InboxItem class and others below are kept.
+// For completeness of the "pasteable" response, I will include them below.
+
 class _InboxItem extends ConsumerWidget {
   final FolderModel folder;
   final int itemCount;
@@ -475,9 +487,10 @@ class _InboxItem extends ConsumerWidget {
   String _formatTime(DateTime date) {
     final now = DateTime.now();
     final diff = now.difference(date);
-    if (diff.inDays < 1)
+    if (diff.inDays < 1) {
       return "${date.hour}:${date.minute.toString().padLeft(2, '0')}";
-    if (diff.inDays < 7)
+    }
+    if (diff.inDays < 7) {
       return [
         'Mon',
         'Tue',
@@ -487,6 +500,7 @@ class _InboxItem extends ConsumerWidget {
         'Sat',
         'Sun'
       ][date.weekday - 1];
+    }
     return "${[
       'Jan',
       'Feb',

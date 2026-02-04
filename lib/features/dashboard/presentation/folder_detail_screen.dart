@@ -160,8 +160,9 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
               onTap: () async {
                 Navigator.pop(ctx);
                 await Clipboard.setData(ClipboardData(text: link.url));
-                if (context.mounted)
+                if (context.mounted) {
                   _showPremiumSnackBar(context, "URL Copied");
+                }
               },
             ),
             const Divider(indent: 16, endIndent: 16, height: 24),

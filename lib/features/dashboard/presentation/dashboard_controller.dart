@@ -1,89 +1,104 @@
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-// CRITICAL: Import Firestore Repo instead of Hive Repo
-import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repository.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:context_app_v2/features/dashboard/data/dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
-import 'package:flutter/material.dart';
 
-part 'dashboard_controller.g.dart';
-
-class DashboardState {
+// --- STATE MODEL ---
+class DashboardData {
   final List<FolderModel> folders;
   final List<LinkModel> allLinks;
 
-  DashboardState({required this.folders, required this.allLinks});
+  DashboardData({required this.folders, required this.allLinks});
 }
 
-@riverpod
-class DashboardController extends _$DashboardController {
+// --- PROVIDER ---
+final dashboardControllerProvider =
+    AsyncNotifierProvider.autoDispose<DashboardController, DashboardData>(
+  () => DashboardController(),
+);
+
+// --- CONTROLLER ---
+class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
   @override
-  FutureOr<DashboardState> build() async {
+  FutureOr<DashboardData> build() async {
     final repository = ref.watch(dashboardRepositoryProvider);
-    await repository.ensureInboxExists();
-    return _fetchData();
+
+    // 1. Fetch Data
+    var folders = await repository.fetchFolders();
+    final links = await repository.fetchLinks();
+
+    // 2. Apply "VIP Sorting" (Inbox First)
+    // We create a new mutable list to ensure we can sort it safely
+    folders = List.of(folders);
+
+    folders.sort((a, b) {
+      // Rule 1: Inbox is always #1 (Top)
+      if (a.id == 'inbox') return -1;
+      if (b.id == 'inbox') return 1;
+
+      // Rule 2: Sort the rest alphabetically by Title
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+
+    return DashboardData(folders: folders, allLinks: links);
   }
 
-  Future<DashboardState> _fetchData() async {
-    final repository = ref.watch(dashboardRepositoryProvider);
-    var folders = await repository.getFolders(); // Await for Firestore
-    final links = await repository.getAllActiveLinks(); // Await for Firestore
+  // --- ACTIONS (Keep your existing actions below) ---
 
-    folders
-        .sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-
-    final inboxIndex = folders.indexWhere((f) => f.isInbox);
-    if (inboxIndex != -1) {
-      final inbox = folders.removeAt(inboxIndex);
-      folders.insert(0, inbox);
-    }
-
-    return DashboardState(folders: folders, allLinks: links);
-  }
-
-  Future<void> addFolder(
-      {required String title,
-      required int color,
-      required IconData icon}) async {
+  Future<void> addFolder({
+    required String title,
+    required int color,
+    required IconData icon,
+  }) async {
     final repository = ref.read(dashboardRepositoryProvider);
-    final newFolder = FolderModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      title: title,
-      iconCodePoint: icon.codePoint,
-      color: color,
-      itemsCount: 0,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-      deletedAt: null,
-    );
-    await repository.addFolder(newFolder);
-    state = AsyncValue.data(await _fetchData());
+    state = const AsyncValue.loading();
+    try {
+      await repository.createFolder(
+          title: title, color: color, iconCodePoint: icon.codePoint);
+      ref.invalidateSelf();
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
   }
 
-  Future<void> editFolder(FolderModel existingFolder,
+  Future<void> editFolder(FolderModel folder,
       {required String title, required int color}) async {
     final repository = ref.read(dashboardRepositoryProvider);
-    final updatedFolder = existingFolder.copyWith(
-      title: title,
-      color: color,
-      updatedAt: DateTime.now(),
-    );
-    await repository.updateFolder(updatedFolder);
-    state = AsyncValue.data(await _fetchData());
+    await repository.updateFolder(folder.id, title: title, color: color);
+    ref.invalidateSelf();
   }
 
   Future<void> deleteFolder(String folderId) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.deleteFolder(folderId);
-    state = AsyncValue.data(await _fetchData());
+    ref.invalidateSelf();
   }
 
   Future<void> deleteFolders(Set<String> folderIds) async {
     final repository = ref.read(dashboardRepositoryProvider);
-    for (var id in folderIds) {
-      if (id != FolderModel.inboxId) {
-        await repository.deleteFolder(id);
-      }
+    for (final id in folderIds) {
+      await repository.deleteFolder(id);
     }
-    state = AsyncValue.data(await _fetchData());
+    ref.invalidateSelf();
+  }
+
+  Future<void> addLink({
+    required String title,
+    required String url,
+    required String folderId,
+    String? description,
+    List<String>? tags,
+  }) async {
+    final repository = ref.read(dashboardRepositoryProvider);
+    await repository.createLink(
+      title: title,
+      url: url,
+      folderId: folderId,
+      description: description,
+      tags: tags,
+    );
+    ref.invalidateSelf();
   }
 }
