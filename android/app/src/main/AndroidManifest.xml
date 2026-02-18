@@ -17,7 +17,7 @@
     </queries>
 
     <application
-        android:label="context_app_v2"
+        android:label="Context"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         

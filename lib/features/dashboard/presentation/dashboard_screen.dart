@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1001,6 +1001,24 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
   late TextEditingController _controller;
   late Color _selectedColor;
 
+  // Curated M3 / Gmail-style palette
+  static const List<Color> _palette = [
+    Color(0xFF6C63FF), // Indigo (default)
+    Color(0xFF1A73E8), // Google Blue
+    Color(0xFF0B8043), // Green
+    Color(0xFF137333), // Dark Green
+    Color(0xFFE37400), // Orange
+    Color(0xFFD93025), // Red
+    Color(0xFFC5221F), // Dark Red
+    Color(0xFF8430CE), // Purple
+    Color(0xFFE91E63), // Pink
+    Color(0xFF009688), // Teal
+    Color(0xFF00BCD4), // Cyan
+    Color(0xFFFFA000), // Amber
+    Color(0xFF795548), // Brown
+    Color(0xFF607D8B), // Blue Grey
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -1032,75 +1050,41 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
     }
   }
 
-  void _openColorPicker(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        Color tempColor = _selectedColor;
-        return AlertDialog(
-          title: const Text('Select Color'),
-          content: SingleChildScrollView(
-            child: ColorPicker(
-              pickerColor: tempColor,
-              onColorChanged: (color) => tempColor = color,
-              pickerAreaHeightPercent: 0.7,
-              enableAlpha: false,
-              displayThumbColor: true,
-              paletteType: PaletteType.hsvWithHue,
-              labelTypes: const [],
-              pickerAreaBorderRadius:
-                  const BorderRadius.all(Radius.circular(12)),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                setState(() => _selectedColor = tempColor);
-                Navigator.of(ctx).pop();
-              },
-              child: const Text('Select'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isEdit = widget.existingFolder != null;
 
     return Padding(
       padding: EdgeInsets.only(
-          left: 24, right: 24, top: 24, bottom: bottomPadding + 24),
+          left: 24, right: 24, top: 12, bottom: bottomPadding + 24),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Title
             Text(
               isEdit ? "Edit Folder" : "New Folder",
-              style: theme.textTheme.headlineSmall
+              style: theme.textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
+
+            // Folder name input
             TextField(
               controller: _controller,
               autofocus: true,
-              style: TextStyle(color: theme.colorScheme.onSurface),
+              style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
                 labelText: "Folder Name",
-                prefixIcon: const Icon(Icons.folder_open),
+                prefixIcon: Icon(Icons.folder_rounded, color: _selectedColor),
                 filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
+                fillColor:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
@@ -1111,91 +1095,79 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide:
-                      BorderSide(color: theme.colorScheme.primary, width: 2),
+                  borderSide: BorderSide(color: colorScheme.primary, width: 2),
                 ),
               ),
             ),
-            const SizedBox(height: 32),
-            Text("Appearance",
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 28),
+
+            // Color section
+            Text("Color",
+                style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () => _openColorPicker(context),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
+
+            // Color grid — 7 per row
+            GridView.count(
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: _palette.map((color) {
+                final isActive = _selectedColor.toARGB32() == color.toARGB32();
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedColor = color),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: isActive
+                          ? Border.all(color: colorScheme.onSurface, width: 3)
+                          : null,
+                      boxShadow: isActive
+                          ? [
+                              BoxShadow(
+                                color: color.withValues(alpha: 0.4),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: isActive
+                        ? Icon(Icons.check_rounded,
+                            color: color.computeLuminance() > 0.5
+                                ? Colors.black
+                                : Colors.white,
+                            size: 18)
+                        : null,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                          color: _selectedColor,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: _selectedColor.withValues(alpha: 0.4),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            )
-                          ]),
-                      child: Icon(
-                        Icons.palette,
-                        color: _selectedColor.computeLuminance() > 0.5
-                            ? Colors.black
-                            : Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Folder Color",
-                            style: theme.textTheme.bodyLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            "Tap to customize",
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: theme.colorScheme.outline),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: theme.colorScheme.outline),
-                  ],
-                ),
-              ),
+                );
+              }).toList(),
             ),
-            const SizedBox(height: 40),
+
+            const SizedBox(height: 32),
+
+            // Submit button
             FilledButton.icon(
               onPressed: _submit,
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
+                minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
               ),
-              icon: Icon(isEdit ? Icons.save : Icons.add_circle_outline),
+              icon: Icon(isEdit ? Icons.save_rounded : Icons.add_rounded),
               label: Text(
                 isEdit ? "Update Folder" : "Create Folder",
                 style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
-            )
+            ),
           ],
         ),
       ),
