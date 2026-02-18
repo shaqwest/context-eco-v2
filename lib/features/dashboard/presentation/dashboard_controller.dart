@@ -25,27 +25,21 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
   FutureOr<DashboardData> build() async {
     final repository = ref.watch(dashboardRepositoryProvider);
 
-    // 1. Fetch Data
     var folders = await repository.fetchFolders();
     final links = await repository.fetchLinks();
 
-    // 2. Apply "VIP Sorting" (Inbox First)
-    // We create a new mutable list to ensure we can sort it safely
+    // VIP Sorting: Inbox First
     folders = List.of(folders);
-
     folders.sort((a, b) {
-      // Rule 1: Inbox is always #1 (Top)
       if (a.id == 'inbox') return -1;
       if (b.id == 'inbox') return 1;
-
-      // Rule 2: Sort the rest alphabetically by Title
       return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
 
     return DashboardData(folders: folders, allLinks: links);
   }
 
-  // --- ACTIONS (Keep your existing actions below) ---
+  // --- ACTIONS ---
 
   Future<void> addFolder({
     required String title,
@@ -98,6 +92,27 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
       folderId: folderId,
       description: description,
       tags: tags,
+    );
+    ref.invalidateSelf();
+  }
+
+  // NEW METHOD: Update Link
+  Future<void> updateLink({
+    required String linkId,
+    String? title,
+    String? url,
+    String? description,
+    List<String>? tags,
+    String? folderId,
+  }) async {
+    final repository = ref.read(dashboardRepositoryProvider);
+    await repository.updateLink(
+      linkId: linkId,
+      title: title,
+      url: url,
+      description: description,
+      tags: tags,
+      folderId: folderId,
     );
     ref.invalidateSelf();
   }

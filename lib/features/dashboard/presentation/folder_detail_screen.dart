@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import '../domain/folder_model.dart';
 import 'folder_detail_controller.dart';
+import 'package:timeago/timeago.dart' as timeago;
+import 'package:context_app_v2/core/services/metadata_service.dart';
 
 class FolderDetailScreen extends ConsumerStatefulWidget {
   final String folderId;
@@ -92,100 +94,116 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     final colorScheme = theme.colorScheme;
 
     showModalBottomSheet(
-      context: context,
-      backgroundColor: theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.outline.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            _buildOptionTile(
-              context,
-              icon: Icons.launch,
-              color: colorScheme.primary,
-              text: 'Open in Browser',
-              onTap: () {
-                Navigator.pop(ctx);
-                _launchURL(context, link.url);
-              },
-            ),
-            _buildOptionTile(
-              context,
-              icon: Icons.drive_file_move_rounded,
-              color: Colors.purpleAccent,
-              text: 'Move to...',
-              onTap: () {
-                Navigator.pop(ctx);
-                _showMoveSheet(context, singleLink: link);
-              },
-            ),
-            const Divider(indent: 16, endIndent: 16, height: 24),
-            _buildOptionTile(
-              context,
-              icon: Icons.edit,
-              color: colorScheme.onSurface,
-              text: 'Edit Link',
-              onTap: () {
-                Navigator.pop(ctx);
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  backgroundColor: theme.colorScheme.surface,
-                  builder: (_) => _AddLinkSheet(
-                    folderId: widget.folderId,
-                    primaryColor: primaryColor,
-                    existingLink: link,
-                  ),
-                );
-              },
-            ),
-            _buildOptionTile(
-              context,
-              icon: Icons.copy,
-              color: colorScheme.onSurface,
-              text: 'Copy URL',
-              onTap: () async {
-                Navigator.pop(ctx);
-                await Clipboard.setData(ClipboardData(text: link.url));
-                if (context.mounted) {
-                  _showPremiumSnackBar(context, "URL Copied");
-                }
-              },
-            ),
-            const Divider(indent: 16, endIndent: 16, height: 24),
-            _buildOptionTile(
-              context,
-              icon: Icons.delete_rounded,
-              color: Colors.redAccent,
-              text: 'Delete',
-              isDestructive: true,
-              onTap: () {
-                Navigator.pop(ctx);
-                ref
-                    .read(folderDetailControllerProvider(widget.folderId)
-                        .notifier)
-                    .deleteLink(link.id);
-                _showPremiumSnackBar(context, "Link deleted");
-              },
-            ),
-            const SizedBox(height: 24),
-          ],
+        context: context,
+        backgroundColor: theme.colorScheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-      ),
-    );
+        builder: (ctx) => SafeArea(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colorScheme.outline.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.launch,
+                      color: colorScheme.primary,
+                      text: 'Open in Browser',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _launchURL(context, link.url);
+                      },
+                    ),
+                    _buildOptionTile(
+                      context,
+                      icon: _selectedIds.contains(link.id)
+                          ? Icons.check_circle
+                          : Icons.check_circle_outlined,
+                      color: colorScheme.secondary,
+                      text: _selectedIds.contains(link.id)
+                          ? 'Deselect'
+                          : 'Select',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _toggleSelection(link.id);
+                      },
+                    ),
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.drive_file_move_rounded,
+                      color: Colors.purpleAccent,
+                      text: 'Move to...',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _showMoveSheet(context, singleLink: link);
+                      },
+                    ),
+                    const Divider(indent: 16, endIndent: 16, height: 24),
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.edit,
+                      color: colorScheme.onSurface,
+                      text: 'Edit Link',
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          showDragHandle: true,
+                          backgroundColor: theme.colorScheme.surface,
+                          builder: (_) => _AddLinkSheet(
+                            folderId: widget.folderId,
+                            primaryColor: primaryColor,
+                            existingLink: link,
+                          ),
+                        );
+                      },
+                    ),
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.copy,
+                      color: colorScheme.onSurface,
+                      text: 'Copy URL',
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        await Clipboard.setData(ClipboardData(text: link.url));
+                        if (context.mounted) {
+                          _showPremiumSnackBar(context, "URL Copied");
+                        }
+                      },
+                    ),
+                    const Divider(indent: 16, endIndent: 16, height: 24),
+                    _buildOptionTile(
+                      context,
+                      icon: Icons.delete_rounded,
+                      color: Colors.redAccent,
+                      text: 'Delete',
+                      isDestructive: true,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        ref
+                            .read(
+                                folderDetailControllerProvider(widget.folderId)
+                                    .notifier)
+                            .deleteLink(link.id);
+                        _showPremiumSnackBar(context, "Link deleted");
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            ));
   }
 
   Widget _buildOptionTile(
@@ -341,60 +359,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
               },
             );
           }),
-    );
-  }
-
-  void _showSortSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16.0),
-              child: Text("Sort By",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text("Newest First"),
-              onTap: () {
-                ref
-                    .read(folderDetailControllerProvider(widget.folderId)
-                        .notifier)
-                    .sort(LinkSortOption.newest);
-                Navigator.pop(ctx);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.history_toggle_off),
-              title: const Text("Oldest First"),
-              onTap: () {
-                ref
-                    .read(folderDetailControllerProvider(widget.folderId)
-                        .notifier)
-                    .sort(LinkSortOption.oldest);
-                Navigator.pop(ctx);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.sort_by_alpha),
-              title: const Text("Name (A-Z)"),
-              onTap: () {
-                ref
-                    .read(folderDetailControllerProvider(widget.folderId)
-                        .notifier)
-                    .sort(LinkSortOption.az);
-                Navigator.pop(ctx);
-              },
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
     );
   }
 
@@ -661,11 +625,29 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              subtitle: Text(
-                                link.url,
-                                style: TextStyle(color: colorScheme.outline),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    link.url,
+                                    style:
+                                        TextStyle(color: colorScheme.outline),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    timeago.format(link.createdAt,
+                                        allowFromNow: true),
+                                    style: TextStyle(
+                                        color: colorScheme.outline,
+                                        fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.more_vert),
+                                onPressed: () => _showLinkOptions(
+                                    context, ref, link, primaryColor),
                               ),
                               onTap: () {
                                 if (_isSelectionMode) {
@@ -674,14 +656,8 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                   _launchURL(context, link.url);
                                 }
                               },
-                              onLongPress: () {
-                                if (!_isSelectionMode) {
-                                  _toggleSelection(link.id);
-                                } else {
-                                  _showLinkOptions(
-                                      context, ref, link, primaryColor);
-                                }
-                              },
+                              onLongPress: () => _showLinkOptions(
+                                  context, ref, link, primaryColor),
                             ),
                           ),
                         ),
@@ -731,6 +707,7 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
   late TextEditingController _urlController;
   late TextEditingController _descController;
   late TextEditingController _tagsController;
+  final FocusNode _urlFocusNode = FocusNode(); // Added FocusNode
   bool _isLoading = false;
 
   @override
@@ -741,6 +718,39 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
     _urlController = TextEditingController(text: link?.url ?? '');
     _descController = TextEditingController(text: link?.description ?? '');
     _tagsController = TextEditingController(text: link?.tags.join(', ') ?? '');
+    _urlFocusNode.addListener(_onUrlFocusChange); // Listen for focus loss
+  }
+
+  @override
+  void dispose() {
+    _urlFocusNode.removeListener(_onUrlFocusChange);
+    _urlFocusNode.dispose();
+    _titleController.dispose();
+    _urlController.dispose();
+    _descController.dispose();
+    _tagsController.dispose();
+    super.dispose();
+  }
+
+  void _onUrlFocusChange() {
+    if (!_urlFocusNode.hasFocus && _urlController.text.isNotEmpty) {
+      if (_titleController.text.isEmpty) {
+        _fetchTitle(_urlController.text);
+      }
+    }
+  }
+
+  Future<void> _fetchTitle(String url) async {
+    // Avoid rebuilding if already loading or disposed
+    if (!mounted) return;
+
+    // We don't want to block UI, just try to fetch
+    final title = await MetadataService().fetchTitle(url);
+    if (mounted && title != null && _titleController.text.isEmpty) {
+      setState(() {
+        _titleController.text = title;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -773,38 +783,36 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
-    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, 0, 24, bottomPadding + 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 20),
-          _buildTextField('Title', Icons.title, _titleController),
-          const SizedBox(height: 10),
-          _buildTextField('URL', Icons.link, _urlController),
-          const SizedBox(height: 10),
-          _buildTextField('Description', Icons.description, _descController),
-          const SizedBox(height: 10),
-          _buildTextField('Tags', Icons.tag, _tagsController),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-              onPressed: _isLoading ? null : _submit,
-              icon: _isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.save),
-              label: Text(_isLoading ? "Saving..." : "Save"),
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.primaryColor,
-                foregroundColor: Colors.white,
-              ))
-        ],
-      ),
-    );
+        padding: EdgeInsets.fromLTRB(24, 0, 24, bottomPadding + 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 20),
+              _buildTextField('Title', Icons.title, _titleController),
+              const SizedBox(height: 10),
+              _buildTextField('URL', Icons.link, _urlController),
+              const SizedBox(height: 10),
+              _buildTextField(
+                  'Description', Icons.description, _descController),
+              const SizedBox(height: 10),
+              _buildTextField('Tags', Icons.tag, _tagsController),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _isLoading ? null : _submit,
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.save),
+                label: Text(_isLoading ? "Saving..." : "Save"),
+              ),
+            ],
+          ),
+        ));
   }
 
   Widget _buildTextField(

@@ -25,7 +25,7 @@ class DashboardRepository {
         .collection('users')
         .doc(_userId)
         .collection('v2_folders')
-        .where('deletedAt', isNull: true) // Only active folders
+        .where('deletedAt', isNull: true)
         .get();
 
     return snapshot.docs.map((doc) => FolderModel.fromMap(doc.data())).toList();
@@ -79,7 +79,6 @@ class DashboardRepository {
   Future<void> deleteFolder(String folderId) async {
     if (_userId.isEmpty) return;
 
-    // Soft delete
     await _firestore
         .collection('users')
         .doc(_userId)
@@ -90,7 +89,7 @@ class DashboardRepository {
     });
   }
 
-  // --- LINKS (NEW) ---
+  // --- LINKS ---
 
   Future<List<LinkModel>> fetchLinks() async {
     if (_userId.isEmpty) return [];
@@ -133,5 +132,33 @@ class DashboardRepository {
     );
 
     await docRef.set(link.toMap());
+  }
+
+  // NEW METHOD: Update Link
+  Future<void> updateLink({
+    required String linkId,
+    String? title,
+    String? url,
+    String? description,
+    List<String>? tags,
+    String? folderId,
+  }) async {
+    if (_userId.isEmpty) return;
+
+    final updates = <String, dynamic>{
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    if (title != null) updates['title'] = title;
+    if (url != null) updates['url'] = url;
+    if (description != null) updates['description'] = description;
+    if (tags != null) updates['tags'] = tags;
+    if (folderId != null) updates['folderId'] = folderId;
+
+    await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_links')
+        .doc(linkId)
+        .update(updates);
   }
 }

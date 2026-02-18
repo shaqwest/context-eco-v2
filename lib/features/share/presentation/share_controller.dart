@@ -5,6 +5,7 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:go_router/go_router.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
+import 'package:context_app_v2/core/services/metadata_service.dart'; // Import MetadataService
 
 final shareControllerProvider = Provider<ShareController>((ref) {
   return ShareController(ref);
@@ -80,8 +81,19 @@ class ShareController {
 
       // Save all links
       for (final url in urls) {
+        // Fetch title (best effort)
+        String title = url;
+        try {
+          final fetchedTitle = await MetadataService().fetchTitle(url);
+          if (fetchedTitle != null && fetchedTitle.isNotEmpty) {
+            title = fetchedTitle;
+          }
+        } catch (_) {
+          // Fallback to URL if fetch fails
+        }
+
         await notifier.addLink(
-          title: url,
+          title: title,
           url: url,
           // BUG FIX 1: Explicitly target the Inbox ID constant
           folderId: FolderModel.inboxId,
