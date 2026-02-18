@@ -110,6 +110,8 @@ class DashboardRepository {
     required String folderId,
     String? description,
     List<String>? tags,
+    String? imageUrl,
+    String? domain,
   }) async {
     if (_userId.isEmpty) return;
 
@@ -126,6 +128,8 @@ class DashboardRepository {
       folderId: folderId,
       description: description ?? '',
       tags: tags ?? [],
+      imageUrl: imageUrl,
+      domain: domain,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       deletedAt: null,
@@ -142,6 +146,8 @@ class DashboardRepository {
     String? description,
     List<String>? tags,
     String? folderId,
+    String? imageUrl,
+    String? domain,
   }) async {
     if (_userId.isEmpty) return;
 
@@ -149,6 +155,9 @@ class DashboardRepository {
       'updatedAt': DateTime.now().toIso8601String(),
     };
     if (title != null) updates['title'] = title;
+    // ...
+    if (imageUrl != null) updates['imageUrl'] = imageUrl;
+    if (domain != null) updates['domain'] = domain;
     if (url != null) updates['url'] = url;
     if (description != null) updates['description'] = description;
     if (tags != null) updates['tags'] = tags;

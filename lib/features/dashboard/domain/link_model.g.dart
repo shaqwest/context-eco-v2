@@ -26,13 +26,15 @@ class LinkModelImplAdapter extends TypeAdapter<_$LinkModelImpl> {
       createdAt: fields[6] as DateTime,
       updatedAt: fields[7] as DateTime,
       deletedAt: fields[8] as DateTime?,
+      imageUrl: fields[9] as String?,
+      domain: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, _$LinkModelImpl obj) {
     writer
-      ..writeByte(9)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -49,6 +51,10 @@ class LinkModelImplAdapter extends TypeAdapter<_$LinkModelImpl> {
       ..write(obj.updatedAt)
       ..writeByte(8)
       ..write(obj.deletedAt)
+      ..writeByte(9)
+      ..write(obj.imageUrl)
+      ..writeByte(10)
+      ..write(obj.domain)
       ..writeByte(4)
       ..write(obj.tags);
   }

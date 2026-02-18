@@ -24,15 +24,14 @@
     }
   },
   "oauth2": {
-    "client_id": "967020247278-42593832em7sqdfjj1t8bm0oe5lrk167.apps.googleusercontent.com"
-,
+    "client_id": "967020247278-42593832em7sqdfjj1t8bm0oe5lrk167.apps.googleusercontent.com",
     "scopes": [
       "https://www.googleapis.com/auth/userinfo.email",
       "https://www.googleapis.com/auth/userinfo.profile"
     ]
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'"
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: https:;"
   },
   "icons": {
     "16": "icons/icon16.png",

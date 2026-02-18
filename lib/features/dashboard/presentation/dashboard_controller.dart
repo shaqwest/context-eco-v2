@@ -84,6 +84,8 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
     required String folderId,
     String? description,
     List<String>? tags,
+    String? imageUrl,
+    String? domain,
   }) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.createLink(
@@ -92,6 +94,8 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
       folderId: folderId,
       description: description,
       tags: tags,
+      imageUrl: imageUrl,
+      domain: domain,
     );
     ref.invalidateSelf();
   }
@@ -104,6 +108,8 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
     String? description,
     List<String>? tags,
     String? folderId,
+    String? imageUrl,
+    String? domain,
   }) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.updateLink(
@@ -113,6 +119,8 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
       description: description,
       tags: tags,
       folderId: folderId,
+      imageUrl: imageUrl,
+      domain: domain,
     );
     ref.invalidateSelf();
   }

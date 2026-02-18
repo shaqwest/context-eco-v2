@@ -5,6 +5,7 @@ import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repos
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
+import 'package:timeago/timeago.dart' as timeago;
 
 final trashProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
   final repo = ref.watch(dashboardRepositoryProvider);
@@ -78,11 +79,13 @@ class TrashScreen extends ConsumerWidget {
                 ),
                 title: Text(
                   title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
                   deletedAt != null
-                      ? "Deleted: ${_formatTime(deletedAt)}"
+                      ? "Deleted ${timeago.format(deletedAt)}"
                       : "Deleted",
                   style: TextStyle(
                       fontSize: 12, color: colorScheme.onSurfaceVariant),
@@ -103,7 +106,17 @@ class TrashScreen extends ConsumerWidget {
 
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text("$title Restored")),
+                            SnackBar(
+                              content: Text("$title Restored",
+                                  style: TextStyle(
+                                      color: colorScheme.onInverseSurface,
+                                      fontWeight: FontWeight.bold)),
+                              backgroundColor: colorScheme.inverseSurface,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                              margin: const EdgeInsets.all(16),
+                            ),
                           );
                         }
                       },
@@ -126,9 +139,5 @@ class TrashScreen extends ConsumerWidget {
         },
       ),
     );
-  }
-
-  String _formatTime(DateTime date) {
-    return "${date.day}/${date.month} ${date.hour}:${date.minute.toString().padLeft(2, '0')}";
   }
 }

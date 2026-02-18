@@ -186,7 +186,7 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           Center(
             child: Text(
-              "Context App • 2024",
+              "Context App • ${DateTime.now().year}",
               style: TextStyle(
                   color: colorScheme.outline.withValues(alpha: 0.5),
                   fontSize: 12),

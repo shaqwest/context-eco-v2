@@ -20,6 +20,8 @@ class LinkModel with _$LinkModel {
     @HiveField(6) required DateTime createdAt,
     @HiveField(7) required DateTime updatedAt,
     @HiveField(8) DateTime? deletedAt,
+    @HiveField(9) String? imageUrl, // New
+    @HiveField(10) String? domain, // New
   }) = _LinkModel;
 
   Map<String, dynamic> toMap() {
@@ -33,6 +35,8 @@ class LinkModel with _$LinkModel {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'deletedAt': deletedAt?.toIso8601String(),
+      'imageUrl': imageUrl,
+      'domain': domain,
     };
   }
 
@@ -49,6 +53,8 @@ class LinkModel with _$LinkModel {
       deletedAt: map['deletedAt'] != null
           ? DateTime.parse(map['deletedAt'] as String)
           : null,
+      imageUrl: map['imageUrl'] as String?,
+      domain: map['domain'] as String?,
     );
   }
 }

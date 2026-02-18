@@ -19,6 +19,7 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
   late TextEditingController _titleCtrl;
   late TextEditingController _urlCtrl;
   late TextEditingController _descCtrl;
+  late TextEditingController _imageUrlCtrl; // New
   late List<String> _tags;
   bool _isSaving = false;
 
@@ -28,6 +29,8 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
     _titleCtrl = TextEditingController(text: widget.link.title);
     _urlCtrl = TextEditingController(text: widget.link.url);
     _descCtrl = TextEditingController(text: widget.link.description);
+    _imageUrlCtrl =
+        TextEditingController(text: widget.link.imageUrl ?? ''); // New
     _tags = List.from(widget.link.tags);
   }
 
@@ -36,6 +39,7 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
     _titleCtrl.dispose();
     _urlCtrl.dispose();
     _descCtrl.dispose();
+    _imageUrlCtrl.dispose(); // New
     super.dispose();
   }
 
@@ -47,8 +51,9 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
             title: _titleCtrl.text.trim(),
             url: _urlCtrl.text.trim(),
             description: _descCtrl.text.trim(),
+            imageUrl: _imageUrlCtrl.text.trim(), // New
             tags: _tags,
-            folderId: widget.link.folderId, // Preserve location
+            folderId: widget.link.folderId,
           );
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -60,6 +65,8 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
       if (mounted) setState(() => _isSaving = false);
     }
   }
+
+  // ... (Keep _addTag, _launchUrl, _copyUrl as is) ...
 
   void _addTag() async {
     final newTag = await showDialog<String>(
@@ -91,10 +98,8 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
   }
 
   Future<void> _launchUrl() async {
-    // Basic fix for missing schemes
     String url = widget.link.url.trim();
     if (!url.startsWith('http')) url = 'https://$url';
-
     final uri = Uri.tryParse(url);
     if (uri != null && await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -114,11 +119,8 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-
-    // Resolve folder name
     final dashboardData = ref.watch(dashboardControllerProvider).valueOrNull;
 
-    // FIX: Replaced FolderModel.mock with manual instantiation
     final folderName = dashboardData?.folders
             .firstWhere((f) => f.id == widget.link.folderId,
                 orElse: () => FolderModel(
@@ -147,7 +149,6 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
           ),
           child: Column(
             children: [
-              // Drag Handle
               const SizedBox(height: 16),
               Container(
                 width: 32,
@@ -158,8 +159,6 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Content
               Expanded(
                 child: ListView(
                   controller: scrollController,
@@ -168,45 +167,81 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
                     Text("Link Details", style: theme.textTheme.headlineSmall),
                     const SizedBox(height: 24),
 
-                    // Title
+                    // --- IMAGE PREVIEW ---
+                    AnimatedBuilder(
+                      animation: _imageUrlCtrl,
+                      builder: (context, _) {
+                        final url = _imageUrlCtrl.text.trim();
+                        if (url.isEmpty) return const SizedBox.shrink();
+                        return Container(
+                          height: 150,
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 24),
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                            image: DecorationImage(
+                              image: NetworkImage(url),
+                              fit: BoxFit.cover,
+                              onError: (_, __) {},
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
                     TextFormField(
                       controller: _titleCtrl,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Title',
-                        border: OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.title),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // URL
                     TextFormField(
                       controller: _urlCtrl,
-                      minLines: 1,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'URL',
-                        border: OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.link),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // Description
+                    // --- IMAGE URL INPUT ---
+                    TextFormField(
+                      controller: _imageUrlCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Image URL',
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        suffixIcon: const Icon(Icons.image),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
                     TextFormField(
                       controller: _descCtrl,
                       minLines: 3,
                       maxLines: 5,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Description',
-                        border: OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.description),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         alignLabelWithHint: true,
                       ),
                     ),
                     const SizedBox(height: 24),
 
-                    // Tags
                     Text("Tags",
                         style: theme.textTheme.labelLarge
                             ?.copyWith(color: colorScheme.primary)),
@@ -233,7 +268,6 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Folder Info
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading:
@@ -245,7 +279,6 @@ class _LinkInspectorSheetState extends ConsumerState<LinkInspectorSheet> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Buttons
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [

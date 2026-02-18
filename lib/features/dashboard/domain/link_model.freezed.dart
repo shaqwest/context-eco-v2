@@ -34,6 +34,10 @@ mixin _$LinkModel {
   DateTime get updatedAt => throw _privateConstructorUsedError;
   @HiveField(8)
   DateTime? get deletedAt => throw _privateConstructorUsedError;
+  @HiveField(9)
+  String? get imageUrl => throw _privateConstructorUsedError; // New
+  @HiveField(10)
+  String? get domain => throw _privateConstructorUsedError;
 
   @JsonKey(ignore: true)
   $LinkModelCopyWith<LinkModel> get copyWith =>
@@ -54,7 +58,9 @@ abstract class $LinkModelCopyWith<$Res> {
       @HiveField(5) String description,
       @HiveField(6) DateTime createdAt,
       @HiveField(7) DateTime updatedAt,
-      @HiveField(8) DateTime? deletedAt});
+      @HiveField(8) DateTime? deletedAt,
+      @HiveField(9) String? imageUrl,
+      @HiveField(10) String? domain});
 }
 
 /// @nodoc
@@ -79,6 +85,8 @@ class _$LinkModelCopyWithImpl<$Res, $Val extends LinkModel>
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? deletedAt = freezed,
+    Object? imageUrl = freezed,
+    Object? domain = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -117,6 +125,14 @@ class _$LinkModelCopyWithImpl<$Res, $Val extends LinkModel>
           ? _value.deletedAt
           : deletedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      imageUrl: freezed == imageUrl
+          ? _value.imageUrl
+          : imageUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+      domain: freezed == domain
+          ? _value.domain
+          : domain // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -138,7 +154,9 @@ abstract class _$$LinkModelImplCopyWith<$Res>
       @HiveField(5) String description,
       @HiveField(6) DateTime createdAt,
       @HiveField(7) DateTime updatedAt,
-      @HiveField(8) DateTime? deletedAt});
+      @HiveField(8) DateTime? deletedAt,
+      @HiveField(9) String? imageUrl,
+      @HiveField(10) String? domain});
 }
 
 /// @nodoc
@@ -161,6 +179,8 @@ class __$$LinkModelImplCopyWithImpl<$Res>
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? deletedAt = freezed,
+    Object? imageUrl = freezed,
+    Object? domain = freezed,
   }) {
     return _then(_$LinkModelImpl(
       id: null == id
@@ -199,6 +219,14 @@ class __$$LinkModelImplCopyWithImpl<$Res>
           ? _value.deletedAt
           : deletedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      imageUrl: freezed == imageUrl
+          ? _value.imageUrl
+          : imageUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
+      domain: freezed == domain
+          ? _value.domain
+          : domain // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -216,7 +244,9 @@ class _$LinkModelImpl extends _LinkModel {
       @HiveField(5) this.description = '',
       @HiveField(6) required this.createdAt,
       @HiveField(7) required this.updatedAt,
-      @HiveField(8) this.deletedAt})
+      @HiveField(8) this.deletedAt,
+      @HiveField(9) this.imageUrl,
+      @HiveField(10) this.domain})
       : _tags = tags,
         super._();
 
@@ -255,10 +285,17 @@ class _$LinkModelImpl extends _LinkModel {
   @override
   @HiveField(8)
   final DateTime? deletedAt;
+  @override
+  @HiveField(9)
+  final String? imageUrl;
+// New
+  @override
+  @HiveField(10)
+  final String? domain;
 
   @override
   String toString() {
-    return 'LinkModel(id: $id, title: $title, url: $url, folderId: $folderId, tags: $tags, description: $description, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt)';
+    return 'LinkModel(id: $id, title: $title, url: $url, folderId: $folderId, tags: $tags, description: $description, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt, imageUrl: $imageUrl, domain: $domain)';
   }
 
   @override
@@ -279,7 +316,10 @@ class _$LinkModelImpl extends _LinkModel {
             (identical(other.updatedAt, updatedAt) ||
                 other.updatedAt == updatedAt) &&
             (identical(other.deletedAt, deletedAt) ||
-                other.deletedAt == deletedAt));
+                other.deletedAt == deletedAt) &&
+            (identical(other.imageUrl, imageUrl) ||
+                other.imageUrl == imageUrl) &&
+            (identical(other.domain, domain) || other.domain == domain));
   }
 
   @override
@@ -293,7 +333,9 @@ class _$LinkModelImpl extends _LinkModel {
       description,
       createdAt,
       updatedAt,
-      deletedAt);
+      deletedAt,
+      imageUrl,
+      domain);
 
   @JsonKey(ignore: true)
   @override
@@ -312,7 +354,9 @@ abstract class _LinkModel extends LinkModel {
       @HiveField(5) final String description,
       @HiveField(6) required final DateTime createdAt,
       @HiveField(7) required final DateTime updatedAt,
-      @HiveField(8) final DateTime? deletedAt}) = _$LinkModelImpl;
+      @HiveField(8) final DateTime? deletedAt,
+      @HiveField(9) final String? imageUrl,
+      @HiveField(10) final String? domain}) = _$LinkModelImpl;
   const _LinkModel._() : super._();
 
   @override
@@ -342,6 +386,12 @@ abstract class _LinkModel extends LinkModel {
   @override
   @HiveField(8)
   DateTime? get deletedAt;
+  @override
+  @HiveField(9)
+  String? get imageUrl;
+  @override // New
+  @HiveField(10)
+  String? get domain;
   @override
   @JsonKey(ignore: true)
   _$$LinkModelImplCopyWith<_$LinkModelImpl> get copyWith =>

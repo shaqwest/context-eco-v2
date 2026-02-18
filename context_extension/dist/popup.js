@@ -20401,7 +20401,9 @@ This typically indicates that your device does not have a healthy Internet conne
     chevron: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>'
   };
   var currentUser = null;
-  var capturedUrl = "";
+  var capturedDesc = "";
+  var capturedImage = "";
+  var capturedDomain = "";
   var currentMode = "single";
   var tags = [];
   var knownTags = [];
@@ -20480,7 +20482,10 @@ This typically indicates that your device does not have a healthy Internet conne
     ui.authOverlay.classList.add("hidden");
     ui.mainContent.classList.remove("hidden");
     ui.saveBtn.disabled = false;
+    ui.status.textContent = "";
+    ui.status.style.color = "";
     if (ui.viewSettings.classList.contains("active")) renderSettingsMenu();
+    captureTabWithMetadata();
   }
   async function signIn() {
     ui.status.textContent = "Connecting...";
@@ -20572,19 +20577,85 @@ This typically indicates that your device does not have a healthy Internet conne
     };
   }
   function captureTabWithMetadata() {
+    const container = document.getElementById("image-preview-container");
+    if (container) {
+      container.classList.remove("hidden");
+      container.innerHTML = '<div style="padding:12px; color:#666; font-size:12px; text-align:center;">Looking for page preview...</div>';
+    }
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs[0];
       if (tab && tab.url) {
         ui.inputTitle.value = tab.title;
         capturedUrl = tab.url;
+        try {
+          const urlObj = new URL(tab.url);
+          capturedDomain = urlObj.hostname;
+        } catch (e) {
+          capturedDomain = "";
+        }
         chrome.scripting.executeScript({
           target: { tabId: tab.id },
-          func: () => document.querySelector('meta[name="description"]')?.content || ""
+          func: () => {
+            const getMeta = (name4) => document.querySelector(`meta[name="${name4}"], meta[property="${name4}"]`)?.content || "";
+            return {
+              description: getMeta("description") || getMeta("og:description"),
+              image: getMeta("og:image") || getMeta("twitter:image"),
+              siteName: getMeta("og:site_name")
+            };
+          }
         }, (res) => {
-          if (res && res[0]?.result) ui.inputDesc.value = res[0].result;
+          if (chrome.runtime.lastError) {
+            console.log("Script injection failed:", chrome.runtime.lastError);
+            if (container) container.innerHTML = '<div style="padding:8px; color:#999; font-size:11px; text-align:center;">Could not access page metadata</div>';
+            return;
+          }
+          if (res && res[0]?.result) {
+            const data = res[0].result;
+            capturedDesc = data.description;
+            capturedImage = data.image;
+            if (!capturedDomain && data.siteName) capturedDomain = data.siteName;
+            if (capturedDesc) ui.inputDesc.value = capturedDesc;
+            checkDuplicate(capturedUrl);
+            if (capturedImage) {
+              showImagePreview(capturedImage);
+            } else {
+              if (container) container.innerHTML = '<div style="padding:12px; background:#f5f5f5; border-radius:8px; color:#888; font-size:12px; text-align:center;">No preview image found</div>';
+            }
+          } else {
+            if (container) container.innerHTML = '<div style="padding:12px; background:#f5f5f5; border-radius:8px; color:#888; font-size:12px; text-align:center;">No preview available</div>';
+          }
         });
       }
     });
+  }
+  async function checkDuplicate(url) {
+    if (!currentUser || !url) return;
+    try {
+      const linksRef = collection(db, "users", currentUser.uid, "v2_links");
+      const q2 = query(linksRef, where("url", "==", url), where("deletedAt", "==", null));
+      const snap = await getDocs(q2);
+      if (!snap.empty) {
+        ui.status.textContent = "\u26A0\uFE0F Link already exists!";
+        ui.status.style.color = "#ff9800";
+      }
+    } catch (e) {
+      console.error("Duplicate check failed", e);
+    }
+  }
+  function showImagePreview(imageUrl) {
+    const container = document.getElementById("image-preview-container");
+    if (container && imageUrl) {
+      const img = document.createElement("img");
+      img.src = imageUrl;
+      img.className = "preview-image";
+      img.style.cssText = "width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:12px;";
+      img.onerror = () => {
+        container.innerHTML = '<div style="padding:12px; background:rgba(255,255,255,0.05); border-radius:8px; color:#888; font-size:12px; text-align:center;">Image failed to load</div>';
+      };
+      container.innerHTML = "";
+      container.appendChild(img);
+      container.classList.remove("hidden");
+    }
   }
   function loadBatchTabs() {
     ui.tabList.innerHTML = '<div class="loading-spinner"></div>';
@@ -20668,7 +20739,7 @@ This typically indicates that your device does not have a healthy Internet conne
       let targetFolderId = selectedFolderId;
       const now = (/* @__PURE__ */ new Date()).toISOString();
       const itemsToSave = [];
-      const createLink = (title, url) => {
+      const createLink = (title, url, image = "", domain = "") => {
         const linkId = Date.now().toString() + Math.floor(Math.random() * 1e3);
         return {
           ref: doc(db, "users", currentUser.uid, "v2_links", linkId),
@@ -20679,6 +20750,8 @@ This typically indicates that your device does not have a healthy Internet conne
             folderId: targetFolderId,
             tags,
             description: ui.inputDesc.value,
+            imageUrl: image,
+            domain,
             createdAt: now,
             updatedAt: now,
             deletedAt: null
@@ -20686,10 +20759,15 @@ This typically indicates that your device does not have a healthy Internet conne
         };
       };
       if (currentMode === "single") {
-        itemsToSave.push(createLink(ui.inputTitle.value, capturedUrl));
+        itemsToSave.push(createLink(ui.inputTitle.value, capturedUrl, capturedImage, capturedDomain));
       } else {
         openTabs.forEach((tab) => {
-          if (selectedTabIds.has(tab.id)) itemsToSave.push(createLink(tab.title, tab.url));
+          let domain = "";
+          try {
+            domain = new URL(tab.url).hostname;
+          } catch (e) {
+          }
+          if (selectedTabIds.has(tab.id)) itemsToSave.push(createLink(tab.title, tab.url, "", domain));
         });
       }
       await Promise.all(itemsToSave.map((item) => setDoc(item.ref, item.data)));

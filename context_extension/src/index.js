@@ -4,7 +4,7 @@ import { getFirestore, collection, doc, setDoc, getDocs, query, where, addDoc } 
 
 // --- CONFIGURATION ---
 const firebaseConfig = {
-  apiKey: "AIzaSyDbApsobqAAUOudI5i32OAXGuaaQzGW-g4", 
+  apiKey: "AIzaSyDbApsobqAAUOudI5i32OAXGuaaQzGW-g4",
   authDomain: "context-app-hq.firebaseapp.com",
   projectId: "context-app-hq",
   storageBucket: "context-app-hq.firebasestorage.app",
@@ -28,7 +28,9 @@ const ICONS = {
 
 // --- STATE ---
 let currentUser = null;
-let capturedUrl = "";
+let capturedDesc = "";
+let capturedImage = "";
+let capturedDomain = "";
 let currentMode = "single";
 let destMode = "existing";
 let tags = [];
@@ -117,13 +119,18 @@ function showAppUI() {
   ui.authOverlay.classList.add('hidden');
   ui.mainContent.classList.remove('hidden');
   ui.saveBtn.disabled = false;
+  // Clear any leftover status messages (e.g. "Connecting...")
+  ui.status.textContent = "";
+  ui.status.style.color = "";
   if (ui.viewSettings.classList.contains('active')) renderSettingsMenu();
+  // Re-capture metadata now that user is authenticated
+  captureTabWithMetadata();
 }
 
 // --- AUTH ---
 async function signIn() {
   ui.status.textContent = "Connecting...";
-  chrome.identity.getAuthToken({ interactive: true }, async function(token) {
+  chrome.identity.getAuthToken({ interactive: true }, async function (token) {
     if (chrome.runtime.lastError || !token) {
       console.error(chrome.runtime.lastError);
       ui.status.textContent = "Login Failed";
@@ -141,38 +148,38 @@ async function signIn() {
 
 function handleSignOut() {
   signOut(auth);
-  chrome.identity.getAuthToken({ interactive: false }, function(token) {
-    if (token) chrome.identity.removeCachedAuthToken({ token: token }, function() {});
+  chrome.identity.getAuthToken({ interactive: false }, function (token) {
+    if (token) chrome.identity.removeCachedAuthToken({ token: token }, function () { });
   });
 }
 
 // --- UI LOGIC ---
 function updateModeUI() {
   const isBatch = currentMode === 'batch';
-  
+
   // 1. Animate Pill
   ui.togglePill.style.left = isBatch ? 'calc(50% - 4px)' : '4px'; // Adjusted logic
   ui.toggleOptions.forEach(opt => opt.classList.toggle('active', opt.dataset.mode === currentMode));
-  
+
   // 2. Strict View Swapping (Prevents Leaking)
   if (isBatch) {
     ui.viewSingle.classList.remove('active');
     ui.viewBatch.classList.add('active');
-    
+
     // Explicit safety
     ui.viewSingle.style.display = 'none';
     ui.viewBatch.style.display = 'block';
-    
+
     loadBatchTabs();
     ui.saveBtnText.textContent = `Save ${selectedTabIds.size} Tabs`;
   } else {
     ui.viewBatch.classList.remove('active');
     ui.viewSingle.classList.add('active');
-    
+
     // Explicit safety
     ui.viewBatch.style.display = 'none';
     ui.viewSingle.style.display = 'block';
-    
+
     // Clear batch data to prevent ghosts
     ui.tabList.innerHTML = '';
     ui.saveBtnText.textContent = "Save Link";
@@ -229,38 +236,118 @@ function renderBreadcrumbs() {
 
 // --- TABS & BATCH ---
 function captureTabWithMetadata() {
-  chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
+  const container = document.getElementById('image-preview-container');
+  if (container) {
+    container.classList.remove('hidden');
+    container.innerHTML = '<div style="padding:12px; color:#666; font-size:12px; text-align:center;">Looking for page preview...</div>';
+  }
+
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     const tab = tabs[0];
     if (tab && tab.url) {
       ui.inputTitle.value = tab.title;
       capturedUrl = tab.url;
-      chrome.scripting.executeScript({ 
-        target: { tabId: tab.id }, 
-        func: () => document.querySelector('meta[name="description"]')?.content || "" 
-      }, (res) => { 
-        if (res && res[0]?.result) ui.inputDesc.value = res[0].result; 
+
+      try {
+        const urlObj = new URL(tab.url);
+        capturedDomain = urlObj.hostname;
+      } catch (e) {
+        capturedDomain = "";
+      }
+
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const getMeta = (name) => document.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.content || "";
+          return {
+            description: getMeta("description") || getMeta("og:description"),
+            image: getMeta("og:image") || getMeta("twitter:image"),
+            siteName: getMeta("og:site_name")
+          };
+        }
+      }, (res) => {
+        // Handle runtime errors (e.g., restricted pages like chrome://)
+        if (chrome.runtime.lastError) {
+          console.log("Script injection failed:", chrome.runtime.lastError);
+          if (container) container.innerHTML = '<div style="padding:8px; color:#999; font-size:11px; text-align:center;">Could not access page metadata</div>';
+          return;
+        }
+
+        if (res && res[0]?.result) {
+          const data = res[0].result;
+          capturedDesc = data.description;
+          capturedImage = data.image;
+          // If we didn't get a domain from URL, try site_name
+          if (!capturedDomain && data.siteName) capturedDomain = data.siteName;
+
+          if (capturedDesc) ui.inputDesc.value = capturedDesc;
+
+          // Check for duplicates after capturing URL
+          checkDuplicate(capturedUrl);
+
+          // Update UI to show image preview if available
+          if (capturedImage) {
+            showImagePreview(capturedImage);
+          } else {
+            if (container) container.innerHTML = '<div style="padding:12px; background:#f5f5f5; border-radius:8px; color:#888; font-size:12px; text-align:center;">No preview image found</div>';
+          }
+        } else {
+          if (container) container.innerHTML = '<div style="padding:12px; background:#f5f5f5; border-radius:8px; color:#888; font-size:12px; text-align:center;">No preview available</div>';
+        }
       });
     }
   });
 }
 
+async function checkDuplicate(url) {
+  if (!currentUser || !url) return;
+  try {
+    const linksRef = collection(db, "users", currentUser.uid, "v2_links");
+    const q = query(linksRef, where("url", "==", url), where("deletedAt", "==", null));
+    const snap = await getDocs(q);
+
+    if (!snap.empty) {
+      ui.status.textContent = "⚠️ Link already exists!";
+      ui.status.style.color = "#ff9800";
+    }
+  } catch (e) {
+    console.error("Duplicate check failed", e);
+  }
+}
+
+function showImagePreview(imageUrl) {
+  const container = document.getElementById('image-preview-container');
+  if (container && imageUrl) {
+    const img = document.createElement('img');
+    img.src = imageUrl;
+    img.className = 'preview-image';
+    img.style.cssText = 'width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:12px;';
+    img.onerror = () => {
+      container.innerHTML = '<div style="padding:12px; background:rgba(255,255,255,0.05); border-radius:8px; color:#888; font-size:12px; text-align:center;">Image failed to load</div>';
+    };
+    container.innerHTML = '';
+    container.appendChild(img);
+    container.classList.remove('hidden');
+  }
+}
+
 function loadBatchTabs() {
   ui.tabList.innerHTML = '<div class="loading-spinner"></div>';
-  chrome.tabs.query({currentWindow: true}, (tabs) => {
+  chrome.tabs.query({ currentWindow: true }, (tabs) => {
     openTabs = tabs.filter(t => t.url && !t.url.startsWith('chrome'));
-    ui.tabList.innerHTML = ''; 
+    ui.tabList.innerHTML = '';
     selectedTabIds.clear();
     openTabs.forEach(tab => {
       selectedTabIds.add(tab.id);
-      const el = document.createElement('div'); 
+      const el = document.createElement('div');
       el.className = 'tab-item';
       el.innerHTML = `<input type="checkbox" class="tab-checkbox" checked><img class="tab-favicon" src="${tab.favIconUrl || 'icons/icon16.png'}"><span class="tab-title">${tab.title}</span>`;
       const checkbox = el.querySelector('input');
-      el.onclick = (e) => { 
-        if (e.target !== checkbox) checkbox.checked = !checkbox.checked; 
-        if (checkbox.checked) selectedTabIds.add(tab.id); 
-        else selectedTabIds.delete(tab.id); 
-        updateBatchButton(); 
+      el.onclick = (e) => {
+        if (e.target !== checkbox) checkbox.checked = !checkbox.checked;
+        if (checkbox.checked) selectedTabIds.add(tab.id);
+        else selectedTabIds.delete(tab.id);
+        updateBatchButton();
       };
       ui.tabList.appendChild(el);
     });
@@ -268,88 +355,102 @@ function loadBatchTabs() {
   });
 }
 
-function updateBatchButton() { 
-  ui.tabCount.textContent = `${selectedTabIds.size} selected`; 
-  ui.saveBtnText.textContent = `Save ${selectedTabIds.size} Tabs`; 
-  ui.saveBtn.disabled = selectedTabIds.size === 0; 
+function updateBatchButton() {
+  ui.tabCount.textContent = `${selectedTabIds.size} selected`;
+  ui.saveBtnText.textContent = `Save ${selectedTabIds.size} Tabs`;
+  ui.saveBtn.disabled = selectedTabIds.size === 0;
 }
 
 // --- TAGS ---
-function addTag(text) { 
-  const clean = text.trim().toLowerCase(); 
-  if (clean && !tags.includes(clean)) { tags.push(clean); renderTagsUI(); } 
+function addTag(text) {
+  const clean = text.trim().toLowerCase();
+  if (clean && !tags.includes(clean)) { tags.push(clean); renderTagsUI(); }
 }
 function removeTag(text) { tags = tags.filter(t => t !== text); renderTagsUI(); }
-function renderTagsUI() { 
-  const existing = ui.tagContainer.querySelectorAll('.tag'); 
-  existing.forEach(e => e.remove()); 
-  tags.forEach(tag => { 
-    const el = document.createElement('span'); el.className = 'tag'; 
-    el.innerHTML = `${tag} <span class="tag-remove">×</span>`; 
-    el.querySelector('span').onclick = () => removeTag(tag); 
-    ui.tagContainer.insertBefore(el, ui.inputTags); 
-  }); 
+function renderTagsUI() {
+  const existing = ui.tagContainer.querySelectorAll('.tag');
+  existing.forEach(e => e.remove());
+  tags.forEach(tag => {
+    const el = document.createElement('span'); el.className = 'tag';
+    el.innerHTML = `${tag} <span class="tag-remove">×</span>`;
+    el.querySelector('span').onclick = () => removeTag(tag);
+    ui.tagContainer.insertBefore(el, ui.inputTags);
+  });
 }
-function renderSuggestions() { 
-  let box = document.getElementById('tag-suggestions'); 
-  if (!box) { box = document.createElement('div'); box.id = 'tag-suggestions'; ui.tagSuggestions.appendChild(box); } 
-  const val = ui.inputTags.value.toLowerCase(); 
-  const matches = knownTags.filter(t => t.includes(val) && !tags.includes(t)).slice(0, 5); 
-  box.innerHTML = ''; 
-  matches.forEach(t => { 
-    const el = document.createElement('span'); el.className = 'tag suggestion'; el.textContent = `#${t}`; 
-    el.onclick = () => { addTag(t); ui.inputTags.value = ''; renderSuggestions(); }; 
-    box.appendChild(el); 
-  }); 
+function renderSuggestions() {
+  let box = document.getElementById('tag-suggestions');
+  if (!box) { box = document.createElement('div'); box.id = 'tag-suggestions'; ui.tagSuggestions.appendChild(box); }
+  const val = ui.inputTags.value.toLowerCase();
+  const matches = knownTags.filter(t => t.includes(val) && !tags.includes(t)).slice(0, 5);
+  box.innerHTML = '';
+  matches.forEach(t => {
+    const el = document.createElement('span'); el.className = 'tag suggestion'; el.textContent = `#${t}`;
+    el.onclick = () => { addTag(t); ui.inputTags.value = ''; renderSuggestions(); };
+    box.appendChild(el);
+  });
 }
 
 // --- SAVE ---
 async function handleSave() {
   if (!currentUser) return;
-  const pendingTag = ui.inputTags.value.trim(); 
+  const pendingTag = ui.inputTags.value.trim();
   if (pendingTag) addTag(pendingTag);
-  ui.saveBtn.disabled = true; 
+  ui.saveBtn.disabled = true;
   ui.saveBtnText.textContent = "Saving...";
   try {
     let targetFolderId = selectedFolderId;
     const now = new Date().toISOString();
     const itemsToSave = [];
-    const createLink = (title, url) => {
+    const createLink = (title, url, image = "", domain = "") => {
       const linkId = Date.now().toString() + Math.floor(Math.random() * 1000);
       return {
         ref: doc(db, "users", currentUser.uid, "v2_links", linkId),
         data: {
-          id: linkId, title: title, url: url, folderId: targetFolderId, tags: tags, description: ui.inputDesc.value, createdAt: now, updatedAt: now, deletedAt: null
+          id: linkId,
+          title: title,
+          url: url,
+          folderId: targetFolderId,
+          tags: tags,
+          description: ui.inputDesc.value,
+          imageUrl: image,
+          domain: domain,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null
         }
       };
     };
     if (currentMode === 'single') {
-      itemsToSave.push(createLink(ui.inputTitle.value, capturedUrl));
+      itemsToSave.push(createLink(ui.inputTitle.value, capturedUrl, capturedImage, capturedDomain));
     } else {
       openTabs.forEach(tab => {
-        if (selectedTabIds.has(tab.id)) itemsToSave.push(createLink(tab.title, tab.url));
+        // For batch tabs, we don't have scraped metadata easily without opening them
+        // So we default to empty image/domain for now, or could try to parse domain from URL
+        let domain = "";
+        try { domain = new URL(tab.url).hostname; } catch (e) { }
+        if (selectedTabIds.has(tab.id)) itemsToSave.push(createLink(tab.title, tab.url, "", domain));
       });
     }
     await Promise.all(itemsToSave.map(item => setDoc(item.ref, item.data)));
     let updatedKnown = [...new Set([...knownTags, ...tags])];
     chrome.storage.local.set({ lastUsedFolderId: targetFolderId, knownTags: updatedKnown });
     ui.status.textContent = "Saved! 🚀"; ui.status.style.color = "#00bcd4"; setTimeout(() => window.close(), 1000);
-  } catch (e) { 
-    console.error(e); ui.status.textContent = "Error: " + e.message; ui.status.style.color = "#ff5252"; ui.saveBtn.disabled = false; 
+  } catch (e) {
+    console.error(e); ui.status.textContent = "Error: " + e.message; ui.status.style.color = "#ff5252"; ui.saveBtn.disabled = false;
   }
 }
 
 // --- SETTINGS ---
 function renderSettingsMenu() {
   ui.settingsTitle.textContent = "Settings";
-  const userItem = currentUser 
+  const userItem = currentUser
     ? buildSettingsItem('profile', currentUser.email || 'User', ICONS.about)
     : `<div class="settings-item" id="btn-login-trigger"><div class="settings-label" style="color:var(--primary-color)">Sign in</div></div>`;
   ui.settingsContent.innerHTML = `<div class="settings-section-title">Account</div>${userItem}<div class="settings-section-title">General</div>${buildSettingsItem('help', 'Help', ICONS.help)}`;
   const items = ui.settingsContent.querySelectorAll('.settings-item[data-page]');
   items.forEach(item => item.addEventListener('click', () => renderSettingsPage(item.dataset.page)));
   const loginTrigger = document.getElementById('btn-login-trigger');
-  if(loginTrigger) loginTrigger.addEventListener('click', signIn);
+  if (loginTrigger) loginTrigger.addEventListener('click', signIn);
 }
 function buildSettingsItem(pageKey, label, iconSvg) {
   return `<div class="settings-item" data-page="${pageKey}"><div class="settings-label"><span style="color:#666">${iconSvg}</span> ${label}</div><span class="settings-arrow">${ICONS.chevron}</span></div>`;

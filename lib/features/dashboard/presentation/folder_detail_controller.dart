@@ -69,11 +69,14 @@ class FolderDetailController extends _$FolderDetailController {
     state = AsyncValue.data(sorted);
   }
 
-  Future<void> addLink(
-      {required String title,
-      required String url,
-      String description = '',
-      List<String> tags = const []}) async {
+  Future<void> addLink({
+    required String title,
+    required String url,
+    String description = '',
+    List<String> tags = const [],
+    String? imageUrl,
+    String? domain,
+  }) async {
     final repository = ref.read(dashboardRepositoryProvider);
     final now = DateTime.now();
     final newLink = LinkModel(
@@ -83,6 +86,8 @@ class FolderDetailController extends _$FolderDetailController {
       folderId: _folderId,
       description: description,
       tags: tags,
+      imageUrl: imageUrl,
+      domain: domain,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -93,18 +98,25 @@ class FolderDetailController extends _$FolderDetailController {
     ref.invalidate(dashboardControllerProvider);
   }
 
-  Future<void> editLink(LinkModel existingLink,
-      {required String title,
-      required String url,
-      required String description,
-      required List<String> tags}) async {
+  Future<void> editLink(
+    LinkModel existingLink, {
+    required String title,
+    required String url,
+    required String description,
+    required List<String> tags,
+    String? imageUrl,
+    String? domain,
+  }) async {
     final repository = ref.read(dashboardRepositoryProvider);
     final updatedLink = existingLink.copyWith(
-        title: title,
-        url: url,
-        description: description,
-        tags: tags,
-        updatedAt: DateTime.now());
+      title: title,
+      url: url,
+      description: description,
+      tags: tags,
+      imageUrl: imageUrl,
+      domain: domain,
+      updatedAt: DateTime.now(),
+    );
     await repository.addLink(updatedLink);
 
     await _refresh();
