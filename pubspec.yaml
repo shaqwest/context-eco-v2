@@ -39,6 +39,7 @@ dependencies:
   timeago: ^3.7.1
   http: ^1.6.0
   html: ^0.15.6
+  shared_preferences: ^2.3.4
 
 dev_dependencies:
   flutter_test:

@@ -4,19 +4,14 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
-import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:context_app_v2/features/dashboard/presentation/folder_detail_controller.dart'
     show LinkSortOption;
 import 'package:context_app_v2/features/dashboard/presentation/trash_screen.dart';
 import 'package:context_app_v2/features/share/presentation/share_controller.dart';
 import 'package:context_app_v2/features/links/presentation/link_inspector_sheet.dart';
-
-final dashboardSearchQueryProvider =
-    StateProvider.autoDispose<String>((ref) => '');
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -126,26 +121,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Future<void> _launchURL(String urlString) async {
-    String finalUrl = urlString.trim();
-    if (!finalUrl.startsWith('http')) finalUrl = 'https://$finalUrl';
-    final uri = Uri.tryParse(finalUrl);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Could not launch $urlString")),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final dashboardState = ref.watch(dashboardControllerProvider);
-    final searchQuery = ref.watch(dashboardSearchQueryProvider);
-    final isSearching = searchQuery.isNotEmpty;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -155,8 +133,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         if (didPop) return;
         if (_isSelectionMode) {
           _clearSelection();
-        } else if (isSearching) {
-          ref.read(dashboardSearchQueryProvider.notifier).state = '';
         }
       },
       child: Scaffold(
@@ -181,33 +157,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               final allFolders = data.folders;
               final allLinks = data.allLinks;
 
-              // Split inbox from rest, sort rest, then recombine
-              final filteredFolders = allFolders.where((folder) {
-                return folder.title
-                    .toLowerCase()
-                    .contains(searchQuery.toLowerCase());
-              }).toList();
-
-              final inbox = filteredFolders.where((f) => f.isInbox).toList();
-              final rest = filteredFolders.where((f) => !f.isInbox).toList();
+              // Show all folders, sorted
+              final inbox = allFolders.where((f) => f.isInbox).toList();
+              final rest = allFolders.where((f) => !f.isInbox).toList();
               rest.sort((a, b) => _folderSort == LinkSortOption.newest
                   ? b.updatedAt.compareTo(a.updatedAt)
                   : a.updatedAt.compareTo(b.updatedAt));
               final visibleFolders = [...inbox, ...rest];
-
-              final visibleLinks = isSearching
-                  ? allLinks.where((link) {
-                      return link.title
-                              .toLowerCase()
-                              .contains(searchQuery.toLowerCase()) ||
-                          link.url
-                              .toLowerCase()
-                              .contains(searchQuery.toLowerCase());
-                    }).toList()
-                  : <LinkModel>[];
-
-              final hasResults =
-                  visibleFolders.isNotEmpty || visibleLinks.isNotEmpty;
 
               return AnimationLimiter(
                 child: CustomScrollView(
@@ -282,273 +238,102 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       child: SizedBox(height: 8),
                     ),
 
-                    if (!hasResults && isSearching)
-                      SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                    // FOLDERS SECTION HEADER with sort button
+                    if (visibleFolders.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Icon(Icons.search_off,
-                                  size: 64, color: theme.colorScheme.outline),
-                              const SizedBox(height: 16),
-                              Text("No results found",
-                                  style: TextStyle(
-                                      color: theme.colorScheme.outline)),
+                              Text("Folders",
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.5)),
+                              IconButton(
+                                icon: Icon(
+                                  _folderSort == LinkSortOption.newest
+                                      ? Icons.arrow_downward
+                                      : Icons.arrow_upward,
+                                  size: 18,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                                tooltip: _folderSort == LinkSortOption.newest
+                                    ? 'Newest First'
+                                    : 'Oldest First',
+                                onPressed: () {
+                                  setState(() {
+                                    _folderSort =
+                                        _folderSort == LinkSortOption.newest
+                                            ? LinkSortOption.oldest
+                                            : LinkSortOption.newest;
+                                  });
+                                },
+                              ),
                             ],
                           ),
                         ),
-                      )
-                    else ...[
-                      // FOLDERS SECTION HEADER with sort button
-                      if (visibleFolders.isNotEmpty && !isSearching)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text("Folders",
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0.5)),
-                                IconButton(
-                                  icon: Icon(
-                                    _folderSort == LinkSortOption.newest
-                                        ? Icons.arrow_downward
-                                        : Icons.arrow_upward,
-                                    size: 18,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                  tooltip: _folderSort == LinkSortOption.newest
-                                      ? 'Newest First'
-                                      : 'Oldest First',
-                                  onPressed: () {
-                                    setState(() {
-                                      _folderSort =
-                                          _folderSort == LinkSortOption.newest
-                                              ? LinkSortOption.oldest
-                                              : LinkSortOption.newest;
-                                    });
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      if (visibleFolders.isNotEmpty) ...[
-                        if (isSearching)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
-                              child: Text("FOLDERS",
-                                  style: TextStyle(
-                                      color: colorScheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12)),
-                            ),
-                          ),
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          sliver: SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final folder = visibleFolders[index];
-                                final isSelected =
-                                    _selectedIds.contains(folder.id);
-                                final activeCount = allLinks
-                                    .where((l) => l.folderId == folder.id)
-                                    .length;
+                      ),
 
-                                return AnimationConfiguration.staggeredList(
-                                  position: index,
-                                  duration: const Duration(milliseconds: 375),
-                                  child: SlideAnimation(
-                                    verticalOffset: 50.0,
-                                    child: FadeInAnimation(
-                                      child: Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 6),
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: colorScheme
-                                                .surfaceContainerHighest
-                                                .withValues(alpha: 0.4),
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                          ),
-                                          child: _InboxItem(
-                                            folder: folder,
-                                            itemCount: activeCount,
-                                            isSelected: isSelected,
-                                            isSelectionMode: _isSelectionMode,
-                                            onEdit: () => _showFolderSheet(
-                                                context,
-                                                folder: folder),
-                                            onSelect: () =>
-                                                _toggleSelection(folder.id),
-                                            onTap: () {
-                                              if (_isSelectionMode) {
-                                                _toggleSelection(folder.id);
-                                              } else {
-                                                context.pushNamed(
-                                                    'folder_detail',
-                                                    pathParameters: {
-                                                      'fid': folder.id
-                                                    },
-                                                    extra: folder);
-                                              }
-                                            },
-                                          ),
-                                        ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final folder = visibleFolders[index];
+                            final isSelected = _selectedIds.contains(folder.id);
+                            final activeCount = allLinks
+                                .where((l) => l.folderId == folder.id)
+                                .length;
+
+                            return AnimationConfiguration.staggeredList(
+                              position: index,
+                              duration: const Duration(milliseconds: 375),
+                              child: SlideAnimation(
+                                verticalOffset: 50.0,
+                                child: FadeInAnimation(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.4),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
-                                    ),
-                                  ),
-                                );
-                              },
-                              childCount: visibleFolders.length,
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      // LINKS (Corrected List with Animations + Gestures)
-                      if (visibleLinks.isNotEmpty) ...[
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 24, 16, 8),
-                            child: Text("LINKS",
-                                style: TextStyle(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12)),
-                          ),
-                        ),
-                        SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final link = visibleLinks[index];
-                              final isSelected = _selectedIds.contains(link.id);
-
-                              final parentFolder = allFolders.firstWhere(
-                                  (f) => f.id == link.folderId,
-                                  orElse: () => FolderModel(
-                                        id: 'unknown',
-                                        title: 'Unknown',
-                                        iconCodePoint: Icons.folder.codePoint,
-                                        color: Colors.grey.toARGB32(),
-                                        itemsCount: 0,
-                                        createdAt: DateTime.now(),
-                                        updatedAt: DateTime.now(),
-                                        deletedAt: null,
-                                      ));
-
-                              return AnimationConfiguration.staggeredList(
-                                position: index + visibleFolders.length,
-                                duration: const Duration(milliseconds: 375),
-                                child: SlideAnimation(
-                                  verticalOffset: 50.0,
-                                  child: FadeInAnimation(
-                                    // REPLACED LISTTILE WITH CUSTOM GESTURE HANDLER
-                                    child: Material(
-                                      color: isSelected
-                                          ? colorScheme.primaryContainer
-                                              .withValues(alpha: 0.5)
-                                          : Colors.transparent,
-                                      child: InkWell(
-                                        onLongPress: () =>
-                                            _toggleSelection(link.id),
+                                      child: _InboxItem(
+                                        folder: folder,
+                                        itemCount: activeCount,
+                                        isSelected: isSelected,
+                                        isSelectionMode: _isSelectionMode,
+                                        onEdit: () => _showFolderSheet(context,
+                                            folder: folder),
+                                        onSelect: () =>
+                                            _toggleSelection(folder.id),
                                         onTap: () {
                                           if (_isSelectionMode) {
-                                            _toggleSelection(link.id);
+                                            _toggleSelection(folder.id);
                                           } else {
-                                            _launchURL(link.url);
+                                            context.pushNamed('folder_detail',
+                                                pathParameters: {
+                                                  'fid': folder.id
+                                                },
+                                                extra: folder);
                                           }
                                         },
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 24, vertical: 12),
-                                          child: Row(
-                                            children: [
-                                              // Leading Icon
-                                              (link.imageUrl != null &&
-                                                      link.imageUrl!.isNotEmpty)
-                                                  ? Container(
-                                                      width: 48,
-                                                      height: 48,
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(8),
-                                                        image: DecorationImage(
-                                                          image: NetworkImage(
-                                                              link.imageUrl!),
-                                                          fit: BoxFit.cover,
-                                                        ),
-                                                      ),
-                                                    )
-                                                  : (isSelected
-                                                      ? Icon(Icons.check_circle,
-                                                          color: colorScheme
-                                                              .primary)
-                                                      : Container(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .all(8),
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: colorScheme
-                                                                .surfaceContainerHighest,
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        8),
-                                                          ),
-                                                          child: Icon(
-                                                              Icons.link,
-                                                              color: colorScheme
-                                                                  .primary,
-                                                              size: 20),
-                                                        )),
-                                              const SizedBox(width: 16),
-                                              // Text Content
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(link.title,
-                                                        style: const TextStyle(
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .bold)),
-                                                    Text(
-                                                        "${parentFolder.title} • ${link.domain ?? link.url}",
-                                                        style: TextStyle(
-                                                          color: colorScheme
-                                                              .onSurfaceVariant,
-                                                          fontSize: 12,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              );
-                            },
-                            childCount: visibleLinks.length,
-                          ),
+                              ),
+                            );
+                          },
+                          childCount: visibleFolders.length,
                         ),
-                      ],
-                    ],
+                      ),
+                    ),
+
                     const SliverToBoxAdapter(child: SizedBox(height: 100)),
                   ],
                 ),
@@ -573,51 +358,47 @@ class _InboxSearchBar extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final user = FirebaseAuth.instance.currentUser;
 
-    return Container(
-      height: 50,
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(25),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 4),
-          IconButton(
-            icon: Icon(Icons.menu, color: colorScheme.onSurfaceVariant),
-            onPressed: onOpenDrawer,
-          ),
-          Expanded(
-            child: TextField(
-              onChanged: (val) {
-                ref.read(dashboardSearchQueryProvider.notifier).state = val;
-              },
-              decoration: const InputDecoration(
-                hintText: 'Search Folders & Links...',
-                border: InputBorder.none,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              ),
-              style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
+    return GestureDetector(
+      onTap: () => context.push('/search'),
+      child: Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(25),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(Icons.menu, color: colorScheme.onSurfaceVariant),
+              onPressed: onOpenDrawer,
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: GestureDetector(
-              onTap: onProfileTap,
-              child: CircleAvatar(
-                radius: 16,
-                backgroundColor: colorScheme.primary,
-                backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
-                    : null,
-                child: user?.photoURL == null
-                    ? Text(user?.email?[0].toUpperCase() ?? 'U',
-                        style: TextStyle(color: colorScheme.onPrimary))
-                    : null,
+            Expanded(
+              child: Text(
+                'Search Folders & Links...',
+                style: TextStyle(
+                    fontSize: 16, color: colorScheme.onSurfaceVariant),
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.only(right: 8.0),
+              child: GestureDetector(
+                onTap: onProfileTap,
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: colorScheme.primary,
+                  backgroundImage: user?.photoURL != null
+                      ? NetworkImage(user!.photoURL!)
+                      : null,
+                  child: user?.photoURL == null
+                      ? Text(user?.email?[0].toUpperCase() ?? 'U',
+                          style: TextStyle(color: colorScheme.onPrimary))
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -868,6 +649,7 @@ class _DashboardDrawer extends ConsumerWidget {
     final dashboardState = ref.watch(dashboardControllerProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final user = FirebaseAuth.instance.currentUser;
 
     return Drawer(
       backgroundColor: colorScheme.surface,
@@ -875,23 +657,25 @@ class _DashboardDrawer extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Header: App logo + name ──────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(28, 24, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.layers,
-                        color: colorScheme.onPrimaryContainer),
+                    child: Icon(Icons.layers_rounded,
+                        color: colorScheme.onPrimaryContainer, size: 22),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Text(
                     'Context',
-                    style: theme.textTheme.headlineSmall?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
@@ -899,10 +683,79 @@ class _DashboardDrawer extends ConsumerWidget {
                 ],
               ),
             ),
-            const Divider(indent: 28, endIndent: 28),
-            const SizedBox(height: 12),
+
+            // ── User Profile Card ────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.only(left: 28, bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    // Avatar
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: colorScheme.primaryContainer,
+                      backgroundImage: user?.photoURL != null
+                          ? NetworkImage(user!.photoURL!)
+                          : null,
+                      child: user?.photoURL == null
+                          ? Text(
+                              (user?.displayName?.isNotEmpty == true
+                                      ? user!.displayName![0]
+                                      : user?.email?[0] ?? 'U')
+                                  .toUpperCase(),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    // Name + email
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user?.displayName ??
+                                user?.email?.split('@')[0] ??
+                                'User',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            user?.email ?? '',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Folders section label ────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.only(left: 24, bottom: 6),
               child: Text(
                 'FOLDERS',
                 style: theme.textTheme.labelSmall?.copyWith(
@@ -912,6 +765,8 @@ class _DashboardDrawer extends ConsumerWidget {
                 ),
               ),
             ),
+
+            // ── Folder List ──────────────────────────────────────────────
             Expanded(
               child: dashboardState.maybeWhen(
                 data: (data) => ListView.builder(
@@ -920,13 +775,30 @@ class _DashboardDrawer extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final folder = data.folders[index];
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 2),
                       child: ListTile(
-                        leading: Icon(folder.icon, color: folder.uiColor),
-                        title: Text(folder.title),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
+                        leading: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: folder.uiColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(folder.icon,
+                              color: folder.uiColor, size: 18),
                         ),
+                        title: Text(
+                          folder.title,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 8),
+                        minLeadingWidth: 0,
                         onTap: () {
                           Navigator.pop(context);
                           context.pushNamed(
@@ -942,43 +814,71 @@ class _DashboardDrawer extends ConsumerWidget {
                 orElse: () => const SizedBox(),
               ),
             ),
-            const Divider(indent: 28, endIndent: 28),
+
+            // ── Bottom section ───────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ListTile(
-                leading: Icon(Icons.delete_outline,
-                    color: colorScheme.onSurfaceVariant),
-                title: const Text('Trash Bin'),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28)),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const TrashScreen()));
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ListTile(
-                leading: const Icon(Icons.settings),
-                title: const Text('Settings'),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push('/settings');
-                },
-              ),
-            ),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Text(
-                  'v1.1.0',
-                  style: TextStyle(color: colorScheme.outline, fontSize: 12),
-                ),
+              child: Column(
+                children: [
+                  const Divider(),
+                  ListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color:
+                            colorScheme.errorContainer.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.delete_outline_rounded,
+                          color: colorScheme.error, size: 18),
+                    ),
+                    title: Text('Trash Bin',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w500)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    minLeadingWidth: 0,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const TrashScreen()));
+                    },
+                  ),
+                  ListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer
+                            .withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.settings_outlined,
+                          color: colorScheme.secondary, size: 18),
+                    ),
+                    title: Text('Settings',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w500)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    minLeadingWidth: 0,
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.push('/settings');
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'v1.1.0',
+                    style: TextStyle(
+                        color: colorScheme.outline.withValues(alpha: 0.5),
+                        fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
+                ],
               ),
             ),
           ],

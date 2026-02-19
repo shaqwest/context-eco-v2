@@ -13,6 +13,8 @@ import 'features/auth/data/auth_repository.dart';
 
 // --- NEW IMPORTS ---
 import 'features/share/presentation/bulk_import_screen.dart';
+import 'features/dashboard/presentation/search_screen.dart';
+import 'features/settings/presentation/privacy_policy_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -78,6 +80,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           final urls = state.extra as List<String>;
           return BulkImportScreen(urls: urls);
         },
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/privacy_policy',
+        builder: (context, state) => const PrivacyPolicyScreen(),
       ),
     ],
   );
