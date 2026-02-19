@@ -99,6 +99,13 @@ class FirestoreDashboardRepository {
     await _foldersRef.doc(folder.id).update(folder.toMap());
   }
 
+  /// Bumps only the folder's updatedAt timestamp – used when a link inside changes.
+  Future<void> touchFolder(String folderId) async {
+    await _foldersRef.doc(folderId).update({
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
   Future<void> addLink(LinkModel link) async {
     await _linksRef.doc(link.id).set(link.toMap());
   }

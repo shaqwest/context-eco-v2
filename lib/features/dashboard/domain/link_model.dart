@@ -48,10 +48,10 @@ class LinkModel with _$LinkModel {
       folderId: map['folderId'] as String,
       tags: List<String>.from(map['tags'] ?? []),
       description: map['description'] as String? ?? '',
-      createdAt: DateTime.parse(map['createdAt'] as String),
-      updatedAt: DateTime.parse(map['updatedAt'] as String),
+      createdAt: DateTime.parse(map['createdAt'] as String).toLocal(),
+      updatedAt: DateTime.parse(map['updatedAt'] as String).toLocal(),
       deletedAt: map['deletedAt'] != null
-          ? DateTime.parse(map['deletedAt'] as String)
+          ? DateTime.parse(map['deletedAt'] as String).toLocal()
           : null,
       imageUrl: map['imageUrl'] as String?,
       domain: map['domain'] as String?,

@@ -35,6 +35,15 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+
+            <!-- Request highest available refresh rate on supported devices (e.g., 120Hz) -->
+            <meta-data
+              android:name="io.flutter.embedding.android.PreferredDisplayModeId"
+              android:value="0" />
+            <!-- Prefer high refresh rate mode -->
+            <meta-data
+              android:name="io.flutter.app.android.SplashScreenUntilFirstFrame"
+              android:value="false" />
             
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

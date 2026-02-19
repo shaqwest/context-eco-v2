@@ -11,7 +11,6 @@ import 'package:context_app_v2/features/dashboard/presentation/folder_detail_con
     show LinkSortOption;
 import 'package:context_app_v2/features/dashboard/presentation/trash_screen.dart';
 import 'package:context_app_v2/features/share/presentation/share_controller.dart';
-import 'package:context_app_v2/features/links/presentation/link_inspector_sheet.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -26,12 +25,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   final Set<String> _selectedIds = {};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
   LinkSortOption _folderSort = LinkSortOption.newest;
+  bool _hasAnimated = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(shareControllerProvider).init(context);
+      // Mark animation as done after first frame so rebuilds don't re-animate.
+      if (mounted && !_hasAnimated) setState(() => _hasAnimated = true);
     });
   }
 
@@ -90,27 +92,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  void _showLinkInspector() {
-    if (_selectedIds.length != 1) return;
-
-    final selectedId = _selectedIds.first;
-    final dashboardData = ref.read(dashboardControllerProvider).value;
-    if (dashboardData == null) return;
-
-    try {
-      final link = dashboardData.allLinks.firstWhere((l) => l.id == selectedId);
-
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) => LinkInspectorSheet(link: link),
-      );
-    } catch (e) {
-      // Ignore
-    }
-  }
-
   void _showFolderSheet(BuildContext context, {FolderModel? folder}) {
     showModalBottomSheet(
       context: context,
@@ -142,13 +123,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         drawer: const _DashboardDrawer(),
         floatingActionButton: _isSelectionMode
             ? null
-            : FloatingActionButton.extended(
-                onPressed: () => _showFolderSheet(context),
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                icon: const Icon(Icons.create_new_folder),
-                label: const Text('New Folder'),
-              ),
+            : _NewFolderFab(onPressed: () => _showFolderSheet(context)),
         body: SafeArea(
           child: dashboardState.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -202,28 +177,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               onProfileTap: () => context.push('/settings'),
                             ),
 
-                      // 3. ACTIONS (Buttons Here = Guaranteed Visibility)
+                      // 3. ACTIONS
                       actions: _isSelectionMode
                           ? [
-                              // Edit Button (Only visible if 1 item selected)
+                              // Edit – only if exactly 1 folder selected
                               if (_selectedIds.length == 1)
                                 IconButton(
                                   icon: Icon(Icons.edit_outlined,
                                       color: colorScheme.onPrimaryContainer),
-                                  tooltip: "Edit Link",
-                                  onPressed: _showLinkInspector,
+                                  tooltip: 'Edit Folder',
+                                  onPressed: () {
+                                    final id = _selectedIds.first;
+                                    final data = ref
+                                        .read(dashboardControllerProvider)
+                                        .value;
+                                    if (data == null) return;
+                                    try {
+                                      final folder = data.folders
+                                          .firstWhere((f) => f.id == id);
+                                      _clearSelection();
+                                      _showFolderSheet(context, folder: folder);
+                                    } catch (_) {}
+                                  },
                                 ),
-
-                              // Move Button
-                              IconButton(
-                                icon: Icon(Icons.drive_file_move_outline,
-                                    color: colorScheme.onPrimaryContainer),
-                                onPressed: () {
-                                  _showFolderSheet(context);
-                                },
-                              ),
-
-                              // Delete Button
+                              // Delete
                               IconButton(
                                 icon: Icon(Icons.delete_outline,
                                     color: colorScheme.error),
@@ -278,22 +255,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final folder = visibleFolders[index];
-                            final isSelected = _selectedIds.contains(folder.id);
-                            final activeCount = allLinks
-                                .where((l) => l.folderId == folder.id)
-                                .length;
-
-                            return AnimationConfiguration.staggeredList(
-                              position: index,
-                              duration: const Duration(milliseconds: 375),
-                              child: SlideAnimation(
-                                verticalOffset: 50.0,
-                                child: FadeInAnimation(
-                                  child: Padding(
+                      sliver: _hasAnimated
+                          // ── PLAIN list after first render (no animation jank)
+                          ? SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final folder = visibleFolders[index];
+                                  final isSelected =
+                                      _selectedIds.contains(folder.id);
+                                  final activeCount = allLinks
+                                      .where((l) => l.folderId == folder.id)
+                                      .length;
+                                  return Padding(
                                     padding: const EdgeInsets.only(bottom: 6),
                                     child: Container(
                                       decoration: BoxDecoration(
@@ -324,14 +297,74 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                         },
                                       ),
                                     ),
-                                  ),
+                                  );
+                                },
+                                childCount: visibleFolders.length,
+                              ),
+                            )
+                          // ── ANIMATED list on first load only
+                          : AnimationLimiter(
+                              child: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final folder = visibleFolders[index];
+                                    final isSelected =
+                                        _selectedIds.contains(folder.id);
+                                    final activeCount = allLinks
+                                        .where((l) => l.folderId == folder.id)
+                                        .length;
+                                    return AnimationConfiguration.staggeredList(
+                                      position: index,
+                                      duration:
+                                          const Duration(milliseconds: 375),
+                                      child: SlideAnimation(
+                                        verticalOffset: 50.0,
+                                        child: FadeInAnimation(
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 6),
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: colorScheme
+                                                    .surfaceContainerHighest
+                                                    .withValues(alpha: 0.4),
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                              ),
+                                              child: _InboxItem(
+                                                folder: folder,
+                                                itemCount: activeCount,
+                                                isSelected: isSelected,
+                                                isSelectionMode:
+                                                    _isSelectionMode,
+                                                onEdit: () => _showFolderSheet(
+                                                    context,
+                                                    folder: folder),
+                                                onSelect: () =>
+                                                    _toggleSelection(folder.id),
+                                                onTap: () {
+                                                  if (_isSelectionMode) {
+                                                    _toggleSelection(folder.id);
+                                                  } else {
+                                                    context.pushNamed(
+                                                        'folder_detail',
+                                                        pathParameters: {
+                                                          'fid': folder.id
+                                                        },
+                                                        extra: folder);
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  childCount: visibleFolders.length,
                                 ),
                               ),
-                            );
-                          },
-                          childCount: visibleFolders.length,
-                        ),
-                      ),
+                            ),
                     ),
 
                     const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -465,7 +498,7 @@ class _InboxItem extends ConsumerWidget {
   void _showOptions(BuildContext context, WidgetRef ref) {
     if (folder.isInbox) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text("The Inbox cannot be modified."),
+        content: Text('The Inbox cannot be modified.'),
       ));
       return;
     }
@@ -475,81 +508,99 @@ class _InboxItem extends ConsumerWidget {
       return;
     }
 
+    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: scheme.surface,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outline
-                    .withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-              leading: Container(
-                padding: const EdgeInsets.all(8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ── Folder Header Card ───────────────────────────────────
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(Icons.edit,
-                    color: Theme.of(context).colorScheme.primary, size: 22),
-              ),
-              title: Text("Edit Folder",
-                  style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 16,
-                      color: Theme.of(context).colorScheme.onSurface)),
-              onTap: () {
-                Navigator.pop(ctx);
-                onEdit();
-              },
-            ),
-            const Divider(indent: 16, endIndent: 16, height: 8),
-            ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: folder.uiColor.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(folder.icon, color: folder.uiColor, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            folder.title,
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '$itemCount item${itemCount == 1 ? '' : 's'}',
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: scheme.outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                child: const Icon(Icons.delete_rounded,
-                    color: Colors.redAccent, size: 22),
               ),
-              title: const Text("Delete Folder",
-                  style: TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16)),
-              onTap: () {
-                Navigator.pop(ctx);
-                ref
-                    .read(dashboardControllerProvider.notifier)
-                    .deleteFolder(folder.id);
-              },
-            ),
-            const SizedBox(height: 24),
-          ],
+              const SizedBox(height: 12),
+
+              // ── Actions ───────────────────────────────────────────────
+              _SheetAction(
+                icon: Icons.check_box_outlined,
+                iconColor: scheme.secondary,
+                label: 'Select',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onSelect();
+                },
+              ),
+              _SheetAction(
+                icon: Icons.edit_outlined,
+                iconColor: scheme.primary,
+                label: 'Edit Folder',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onEdit();
+                },
+              ),
+              _SheetAction(
+                icon: Icons.delete_outline_rounded,
+                iconColor: scheme.error,
+                label: 'Delete Folder',
+                isDestructive: true,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref
+                      .read(dashboardControllerProvider.notifier)
+                      .deleteFolder(folder.id);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1071,6 +1122,132 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── _NewFolderFab ─────────────────────────────────────────────────────────────
+
+class _NewFolderFab extends StatefulWidget {
+  final VoidCallback onPressed;
+  const _NewFolderFab({required this.onPressed});
+
+  @override
+  State<_NewFolderFab> createState() => _NewFolderFabState();
+}
+
+class _NewFolderFabState extends State<_NewFolderFab>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 200));
+    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return ScaleTransition(
+      scale: _scale,
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                colorScheme.primary,
+                Color.lerp(colorScheme.primary, colorScheme.tertiary, 0.4)!,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(
+                color: colorScheme.primary.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.create_new_folder_rounded,
+                  color: colorScheme.onPrimary, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'New Folder',
+                style: TextStyle(
+                  color: colorScheme.onPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── _SheetAction ──────────────────────────────────────────────────────────────
+
+class _SheetAction extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  const _SheetAction({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: iconColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: iconColor, size: 18),
+      ),
+      minLeadingWidth: 0,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      title: Text(
+        label,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w500,
+          color: isDestructive ? colorScheme.error : colorScheme.onSurface,
+        ),
+      ),
+      onTap: onTap,
     );
   }
 }

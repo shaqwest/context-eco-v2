@@ -93,6 +93,7 @@ class FolderDetailController extends _$FolderDetailController {
       deletedAt: null,
     );
     await repository.addLink(newLink);
+    await repository.touchFolder(_folderId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
@@ -118,6 +119,7 @@ class FolderDetailController extends _$FolderDetailController {
       updatedAt: DateTime.now(),
     );
     await repository.addLink(updatedLink);
+    await repository.touchFolder(_folderId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
@@ -126,6 +128,9 @@ class FolderDetailController extends _$FolderDetailController {
   Future<void> moveLink(LinkModel link, String newParentId) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.moveLink(link.id, newParentId);
+    // Touch both source and destination folders
+    await repository.touchFolder(_folderId);
+    await repository.touchFolder(newParentId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
@@ -134,6 +139,7 @@ class FolderDetailController extends _$FolderDetailController {
   Future<void> deleteLink(String linkId) async {
     final repository = ref.read(dashboardRepositoryProvider);
     await repository.softDeleteLink(linkId);
+    await repository.touchFolder(_folderId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
@@ -144,6 +150,7 @@ class FolderDetailController extends _$FolderDetailController {
     for (var id in linkIds) {
       await repository.softDeleteLink(id);
     }
+    await repository.touchFolder(_folderId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);
@@ -154,6 +161,8 @@ class FolderDetailController extends _$FolderDetailController {
     for (var id in linkIds) {
       await repository.moveLink(id, newParentId);
     }
+    await repository.touchFolder(_folderId);
+    await repository.touchFolder(newParentId);
 
     await _refresh();
     ref.invalidate(dashboardControllerProvider);

@@ -31,6 +31,17 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   final Set<String> _selectedIds = {};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
 
+  // Animation guard – staggered animation runs once on first load only.
+  bool _hasAnimated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_hasAnimated) setState(() => _hasAnimated = true);
+    });
+  }
+
   // --- ACTIONS ---
 
   void _toggleSelection(String id) {
@@ -637,127 +648,139 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                         ),
                       ),
                     )
-                  : AnimationLimiter(
-                      child: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final link = links[index];
-                            final isSelected = _selectedIds.contains(link.id);
-
-                            return AnimationConfiguration.staggeredList(
-                              position: index,
-                              duration: const Duration(milliseconds: 375),
-                              child: SlideAnimation(
-                                verticalOffset: 50.0,
-                                child: FadeInAnimation(
-                                  child: Column(
-                                    children: [
-                                      ListTile(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                                horizontal: 20, vertical: 8),
-                                        tileColor: isSelected
-                                            ? colorScheme.primaryContainer
-                                                .withValues(alpha: 0.5)
-                                            : null,
-                                        leading: (link.imageUrl != null &&
-                                                link.imageUrl!.isNotEmpty)
-                                            ? Container(
-                                                width: 48,
-                                                height: 48,
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  image: DecorationImage(
-                                                    image: NetworkImage(
-                                                        link.imageUrl!),
-                                                    fit: BoxFit.cover,
-                                                  ),
-                                                ),
-                                              )
-                                            : (isSelected
-                                                ? Icon(Icons.check_circle,
-                                                    color: primaryColor)
-                                                : Container(
-                                                    padding:
-                                                        const EdgeInsets.all(
-                                                            10),
-                                                    decoration: BoxDecoration(
-                                                      color: colorScheme
-                                                          .surfaceContainerHighest,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              12),
-                                                    ),
-                                                    child: Icon(Icons.link,
-                                                        color: primaryColor),
-                                                  )),
-                                        title: Text(
-                                          link.title,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                                  fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        subtitle: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              link.domain ?? link.url,
-                                              style: TextStyle(
-                                                  color: colorScheme.outline),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            Text(
-                                              timeago.format(link.createdAt,
-                                                  allowFromNow: true),
-                                              style: TextStyle(
-                                                  color: colorScheme.outline,
-                                                  fontSize: 12),
-                                            ),
-                                          ],
-                                        ),
-                                        trailing: IconButton(
-                                          icon: const Icon(Icons.more_vert),
-                                          onPressed: () => _showLinkOptions(
-                                              context, ref, link, primaryColor),
-                                        ),
-                                        onTap: () {
-                                          if (_isSelectionMode) {
-                                            _toggleSelection(link.id);
-                                          } else {
-                                            _launchURL(context, link.url);
-                                          }
-                                        },
-                                        onLongPress: () => _showLinkOptions(
-                                            context, ref, link, primaryColor),
-                                      ),
-                                      if (index < links.length - 1)
-                                        Divider(
-                                          height: 1,
-                                          indent: 76,
-                                          endIndent: 20,
-                                          color: colorScheme.outline
-                                              .withValues(alpha: 0.1),
-                                        ),
-                                    ],
+                  : _hasAnimated
+                      // ── PLAIN list after first render (no animation jank)
+                      ? SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final link = links[index];
+                              final isSelected = _selectedIds.contains(link.id);
+                              return _buildLinkTile(
+                                  context, ref, link, isSelected,
+                                  primaryColor: primaryColor,
+                                  isLast: index == links.length - 1);
+                            },
+                            childCount: links.length,
+                          ),
+                        )
+                      // ── ANIMATED list on first load only
+                      : AnimationLimiter(
+                          child: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final link = links[index];
+                                final isSelected =
+                                    _selectedIds.contains(link.id);
+                                return AnimationConfiguration.staggeredList(
+                                  position: index,
+                                  duration: const Duration(milliseconds: 375),
+                                  child: SlideAnimation(
+                                    verticalOffset: 50.0,
+                                    child: FadeInAnimation(
+                                      child: _buildLinkTile(
+                                          context, ref, link, isSelected,
+                                          primaryColor: primaryColor,
+                                          isLast: index == links.length - 1),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                          childCount: links.length,
+                                );
+                              },
+                              childCount: links.length,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 80)),
           ],
         ),
       ),
+    );
+  }
+
+  /// Builds the ListTile + optional bottom Divider for a single link row.
+  Widget _buildLinkTile(
+    BuildContext context,
+    WidgetRef ref,
+    dynamic link,
+    bool isSelected, {
+    required Color primaryColor,
+    required bool isLast,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Column(
+      children: [
+        ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          tileColor: isSelected
+              ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+              : null,
+          leading: (link.imageUrl != null && link.imageUrl!.isNotEmpty)
+              ? Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    image: DecorationImage(
+                      image: NetworkImage(link.imageUrl!),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                )
+              : (isSelected
+                  ? Icon(Icons.check_circle, color: primaryColor)
+                  : Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.link, color: primaryColor),
+                    )),
+          title: Text(
+            link.title,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                link.domain ?? link.url,
+                style: TextStyle(color: colorScheme.outline),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                timeago.format(link.createdAt, allowFromNow: true),
+                style: TextStyle(color: colorScheme.outline, fontSize: 12),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => _showLinkOptions(context, ref, link, primaryColor),
+          ),
+          onTap: () {
+            if (_isSelectionMode) {
+              _toggleSelection(link.id);
+            } else {
+              _launchURL(context, link.url);
+            }
+          },
+          onLongPress: () => _showLinkOptions(context, ref, link, primaryColor),
+        ),
+        if (!isLast)
+          Divider(
+            height: 1,
+            indent: 76,
+            endIndent: 20,
+            color: colorScheme.outline.withValues(alpha: 0.1),
+          ),
+      ],
     );
   }
 
