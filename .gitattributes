@@ -1,0 +1,8 @@
+# Mark the Chrome extension bundle as vendored so GitHub Linguist ignores it
+context_extension/popup.js linguist-vendored
+context_extension/node_modules/** linguist-vendored
+node_modules/** linguist-vendored
+
+# Mark Flutter/Dart generated files as generated
+*.g.dart linguist-generated
+*.freezed.dart linguist-generated
