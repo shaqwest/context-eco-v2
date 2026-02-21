@@ -982,6 +982,7 @@ class _FolderSheet extends ConsumerStatefulWidget {
 class _FolderSheetState extends ConsumerState<_FolderSheet> {
   late TextEditingController _controller;
   late Color _selectedColor;
+  late int _selectedIconCode;
 
   // Curated M3 / Gmail-style palette
   static const List<Color> _palette = [
@@ -1001,6 +1002,23 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
     Color(0xFF607D8B), // Blue Grey
   ];
 
+  static const List<IconData> _icons = [
+    Icons.folder_rounded,
+    Icons.work_rounded,
+    Icons.school_rounded,
+    Icons.home_rounded,
+    Icons.favorite_rounded,
+    Icons.star_rounded,
+    Icons.shopping_cart_rounded,
+    Icons.terminal_rounded,
+    Icons.flight_rounded,
+    Icons.restaurant_rounded,
+    Icons.fitness_center_rounded,
+    Icons.movie_rounded,
+    Icons.music_note_rounded,
+    Icons.palette_rounded,
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -1009,6 +1027,8 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
     _selectedColor = widget.existingFolder != null
         ? Color(widget.existingFolder!.color)
         : const Color(0xFF6C63FF);
+    _selectedIconCode =
+        widget.existingFolder?.iconCodePoint ?? Icons.folder_rounded.codePoint;
   }
 
   void _submit() {
@@ -1020,12 +1040,13 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
               widget.existingFolder!,
               title: _controller.text,
               color: colorValue,
+              iconCodePoint: _selectedIconCode,
             );
       } else {
         ref.read(dashboardControllerProvider.notifier).addFolder(
               title: _controller.text,
               color: colorValue,
-              icon: Icons.folder,
+              icon: IconData(_selectedIconCode, fontFamily: 'MaterialIcons'),
             );
       }
       Navigator.pop(context);
@@ -1063,7 +1084,9 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
               style: TextStyle(color: colorScheme.onSurface),
               decoration: InputDecoration(
                 labelText: "Folder Name",
-                prefixIcon: Icon(Icons.folder_rounded, color: _selectedColor),
+                prefixIcon: Icon(
+                    IconData(_selectedIconCode, fontFamily: 'MaterialIcons'),
+                    color: _selectedColor),
                 filled: true,
                 fillColor:
                     colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
@@ -1081,7 +1104,56 @@ class _FolderSheetState extends ConsumerState<_FolderSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
+
+            // Icon section
+            Row(
+              children: [
+                Text("Icon",
+                    style: theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 50,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _icons.length,
+                itemBuilder: (context, index) {
+                  final icon = _icons[index];
+                  final isActive = _selectedIconCode == icon.codePoint;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: GestureDetector(
+                      onTap: () =>
+                          setState(() => _selectedIconCode = icon.codePoint),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 50,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? _selectedColor.withValues(alpha: 0.2)
+                              : colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: isActive
+                              ? Border.all(color: _selectedColor, width: 2)
+                              : null,
+                        ),
+                        child: Icon(icon,
+                            color: isActive
+                                ? _selectedColor
+                                : colorScheme.onSurfaceVariant,
+                            size: 24),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
 
             // Color section
             Text("Color",

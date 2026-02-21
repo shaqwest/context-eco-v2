@@ -59,7 +59,7 @@ class DashboardRepository {
   }
 
   Future<void> updateFolder(String folderId,
-      {String? title, int? color}) async {
+      {String? title, int? color, int? iconCodePoint}) async {
     if (_userId.isEmpty) return;
 
     final updates = <String, dynamic>{
@@ -67,6 +67,7 @@ class DashboardRepository {
     };
     if (title != null) updates['title'] = title;
     if (color != null) updates['color'] = color;
+    if (iconCodePoint != null) updates['iconCodePoint'] = iconCodePoint;
 
     await _firestore
         .collection('users')
@@ -169,5 +170,31 @@ class DashboardRepository {
         .collection('v2_links')
         .doc(linkId)
         .update(updates);
+  }
+  // --- SYNC ---
+
+  Stream<List<FolderModel>> watchFolders() {
+    if (_userId.isEmpty) return Stream.value([]);
+    return _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_folders')
+        .where('deletedAt', isNull: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => FolderModel.fromMap(doc.data()))
+            .toList());
+  }
+
+  Stream<List<LinkModel>> watchLinks() {
+    if (_userId.isEmpty) return Stream.value([]);
+    return _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_links')
+        .where('deletedAt', isNull: true)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map((doc) => LinkModel.fromMap(doc.data())).toList());
   }
 }

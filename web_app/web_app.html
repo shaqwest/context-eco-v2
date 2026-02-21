@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Context Dashboard</title>
+    <link rel="stylesheet" href="web_app.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div id="auth-overlay" class="hidden">
+        <div class="auth-card">
+            <img src="https://context-app-hq.firebaseapp.com/icon128.png" width="80" height="80" alt="Logo"
+                onerror="this.src='../icons/icon128.png'">
+            <h1>Welcome to Context</h1>
+            <p>Your digital brain, accessible everywhere. Please sign in to sync.</p>
+            <button id="btn-login" class="btn-primary">Continue with Google</button>
+        </div>
+    </div>
+
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-circle">
+                    <img src="https://context-app-hq.firebaseapp.com/icon128.png" width="28" height="28" alt="Logo"
+                        onerror="this.src='../icons/icon128.png'">
+                </div>
+                <span>Context Dash</span>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-label">FOLDERS</div>
+                <div id="folder-list" class="folder-list">
+                    <!-- Folders injected here -->
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button id="btn-new-folder" class="btn-new-folder-action">
+                    <span class="plus-icon">+</span> New Folder
+                </button>
+                <div id="user-info" class="user-pill">
+                    <div class="avatar">?</div>
+                    <div class="user-meta">
+                        <span class="user-email">...</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-view">
+            <header class="view-header">
+                <div class="header-left">
+                    <h2 id="current-folder-title">Inbox</h2>
+                    <span id="link-count" class="badge">0 links</span>
+                </div>
+                <div class="header-actions">
+                    <button id="btn-new-link" class="btn-primary" style="margin-right: 16px;">+ New Link</button>
+                    <div class="search-bar">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <path d="M21 21l-4.35-4.35"></path>
+                        </svg>
+                        <input type="text" id="link-search" placeholder="Search links, tags, titles...">
+                    </div>
+                </div>
+            </header>
+
+            <div id="links-grid" class="links-grid">
+                <!-- Links injected here -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Sheets / Modals -->
+    <div id="modal-container" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-title">Edit Link</h3>
+                <button id="btn-close-modal" class="icon-btn">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label>URL</label>
+                    <input type="text" id="edit-url" class="modern-input" readonly>
+                </div>
+                <div class="input-group">
+                    <label>Title</label>
+                    <input type="text" id="edit-title" class="modern-input">
+                </div>
+                <div class="input-group">
+                    <label>Tags (comma separated)</label>
+                    <input type="text" id="edit-tags" class="modern-input" placeholder="e.g. video, tutorial">
+                </div>
+                <div class="input-group">
+                    <label>Description</label>
+                    <textarea id="edit-notes" class="modern-input" rows="4"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-delete-link" class="btn-danger">Delete Link</button>
+                <button id="btn-save-edit" class="btn-primary">Apply Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="create-link-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Create New Link</h3>
+                <button id="btn-close-create-modal" class="icon-btn">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group">
+                    <label>URL</label>
+                    <input type="text" id="create-url" class="modern-input" placeholder="https://...">
+                </div>
+                <div class="input-group">
+                    <label>Title (Optional)</label>
+                    <input type="text" id="create-title" class="modern-input" placeholder="Auto-fetched if empty">
+                </div>
+                <div class="input-group">
+                    <label>Folder</label>
+                    <select id="create-folder-select" class="modern-input">
+                        <!-- Folders here -->
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-confirm-create" class="btn-primary">Create Link</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="dist/web_app.js" type="module"></script>
+</body>
+
+</html>

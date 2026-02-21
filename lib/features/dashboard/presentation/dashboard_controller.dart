@@ -13,7 +13,16 @@ class DashboardData {
   DashboardData({required this.folders, required this.allLinks});
 }
 
-// --- PROVIDER ---
+// --- STREAMS ---
+final foldersStreamProvider =
+    StreamProvider.autoDispose<List<FolderModel>>((ref) {
+  return ref.watch(dashboardRepositoryProvider).watchFolders();
+});
+
+final linksStreamProvider = StreamProvider.autoDispose<List<LinkModel>>((ref) {
+  return ref.watch(dashboardRepositoryProvider).watchLinks();
+});
+
 final dashboardControllerProvider =
     AsyncNotifierProvider.autoDispose<DashboardController, DashboardData>(
   () => DashboardController(),
@@ -23,10 +32,16 @@ final dashboardControllerProvider =
 class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
   @override
   FutureOr<DashboardData> build() async {
-    final repository = ref.watch(dashboardRepositoryProvider);
+    final foldersAsync = ref.watch(foldersStreamProvider);
+    final linksAsync = ref.watch(linksStreamProvider);
 
-    var folders = await repository.fetchFolders();
-    final links = await repository.fetchLinks();
+    if (foldersAsync.isLoading || linksAsync.isLoading) {
+      // Return previous data if available during reload
+      return state.value ?? DashboardData(folders: [], allLinks: []);
+    }
+
+    var folders = foldersAsync.value ?? [];
+    final links = linksAsync.value ?? [];
 
     // VIP Sorting: Inbox First
     folders = List.of(folders);
@@ -58,9 +73,10 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
   }
 
   Future<void> editFolder(FolderModel folder,
-      {required String title, required int color}) async {
+      {required String title, required int color, int? iconCodePoint}) async {
     final repository = ref.read(dashboardRepositoryProvider);
-    await repository.updateFolder(folder.id, title: title, color: color);
+    await repository.updateFolder(folder.id,
+        title: title, color: color, iconCodePoint: iconCodePoint);
     ref.invalidateSelf();
   }
 

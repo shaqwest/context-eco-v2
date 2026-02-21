@@ -47,15 +47,20 @@ class FolderModel with _$FolderModel {
 
   factory FolderModel.fromMap(Map<String, dynamic> map) {
     return FolderModel(
-      id: map['id'] as String,
-      title: map['title'] as String,
-      iconCodePoint: map['iconCodePoint'] as int,
-      color: map['color'] as int,
-      itemsCount: map['itemsCount'] as int,
+      id: map['id'] as String? ??
+          'temp_${DateTime.now().millisecondsSinceEpoch}',
+      title: map['title'] as String? ?? 'Untitled Folder',
+      iconCodePoint: (map['iconCodePoint'] as num?)?.toInt() ?? 58133,
+      color: (map['color'] as num?)?.toInt() ?? 0xFFFFC107,
+      itemsCount: (map['itemsCount'] as num?)?.toInt() ?? 0,
       tags: List<String>.from(map['tags'] ?? []),
       description: map['description'] as String? ?? '',
-      createdAt: DateTime.parse(map['createdAt'] as String).toLocal(),
-      updatedAt: DateTime.parse(map['updatedAt'] as String).toLocal(),
+      createdAt: map['createdAt'] != null
+          ? DateTime.parse(map['createdAt'] as String).toLocal()
+          : DateTime.now(),
+      updatedAt: map['updatedAt'] != null
+          ? DateTime.parse(map['updatedAt'] as String).toLocal()
+          : DateTime.now(),
       deletedAt: map['deletedAt'] != null
           ? DateTime.parse(map['deletedAt'] as String).toLocal()
           : null,

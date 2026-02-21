@@ -77,11 +77,7 @@ const ui = {
   inputCreateFolder: document.getElementById('input-create-folder'),
   btnConfirmCreate: document.getElementById('btn-confirm-create'),
   btnCancelCreate: document.getElementById('btn-cancel-create'),
-  btnOpenSettings: document.getElementById('btn-options'),
-  viewSettings: document.getElementById('view-settings'),
-  settingsBack: document.getElementById('btn-back-settings'),
-  settingsTitle: document.getElementById('settings-title'),
-  settingsContent: document.getElementById('settings-content'),
+  btnGoHome: document.getElementById('btn-go-home'),
   pickerSearch: document.getElementById('input-picker-search')
 };
 
@@ -263,6 +259,10 @@ async function createNewFolder() {
     title: title,
     parentId: 'root',
     color: 0xFFFFC107, // Material Yellow
+    iconCodePoint: 58029,
+    itemsCount: 0,
+    description: '',
+    tags: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     deletedAt: null
@@ -596,38 +596,13 @@ async function handleSave() {
   }
 }
 
-// --- SETTINGS ---
-function renderSettingsMenu() {
-  ui.settingsTitle.textContent = "Settings";
-  const userItem = currentUser
-    ? buildSettingsItem('profile', currentUser.email || 'User', ICONS.about)
-    : `<div class="settings-item" id="btn-login-trigger"><div class="settings-label" style="color:var(--primary-color)">Sign in</div></div>`;
-  ui.settingsContent.innerHTML = `<div class="settings-section-title">Account</div>${userItem}<div class="settings-section-title">General</div>${buildSettingsItem('help', 'Help', ICONS.help)}`;
-  const items = ui.settingsContent.querySelectorAll('.settings-item[data-page]');
-  items.forEach(item => item.addEventListener('click', () => renderSettingsPage(item.dataset.page)));
-  const loginTrigger = document.getElementById('btn-login-trigger');
-  if (loginTrigger) loginTrigger.addEventListener('click', signIn);
-}
-function buildSettingsItem(pageKey, label, iconSvg) {
-  return `<div class="settings-item" data-page="${pageKey}"><div class="settings-label"><span style="color:#666">${iconSvg}</span> ${label}</div><span class="settings-arrow">${ICONS.chevron}</span></div>`;
-}
-function renderSettingsPage(page) {
-  settingsPage = page;
-  ui.settingsContent.innerHTML = '';
-  if (page === 'profile') {
-    ui.settingsTitle.textContent = "Profile";
-    ui.settingsContent.innerHTML = `<div class="settings-text" style="text-align:center"><p><strong>${currentUser?.email}</strong></p><button id="btn-do-logout" class="btn-primary" style="background:var(--danger-color); margin-top:16px;">Log Out</button></div>`;
-    document.getElementById('btn-do-logout').onclick = () => { handleSignOut(); ui.viewSettings.classList.remove('active'); };
-  } else if (page === 'help') {
-    ui.settingsTitle.textContent = "Help";
-    ui.settingsContent.innerHTML = `<div class="settings-text"><p>Save links to your Context V2 cloud database.</p></div>`;
-  }
+// --- EVENTS ---
+function openDashboard() {
+  chrome.tabs.create({ url: 'web_app.html' });
 }
 
-// --- EVENTS ---
 function setupEventListeners() {
-  ui.btnOpenSettings.onclick = () => { ui.viewSettings.classList.add('active'); settingsPage = 'menu'; renderSettingsMenu(); };
-  ui.settingsBack.onclick = () => { if (settingsPage === 'menu') ui.viewSettings.classList.remove('active'); else { settingsPage = 'menu'; renderSettingsMenu(); } };
+  ui.btnGoHome.onclick = openDashboard;
   ui.toggleContainer.addEventListener('click', (e) => {
     const target = e.target.closest('.toggle-option');
     if (!target) return;
