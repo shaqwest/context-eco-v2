@@ -34,10 +34,11 @@ let capturedDomain = "";
 let currentMode = "single";
 let destMode = "existing";
 let tags = [];
+let suggestedTags = [];
 let knownTags = [];
 let openTabs = [];
 let selectedTabIds = new Set();
-let folderStack = [{ id: 'inbox', title: 'Inbox' }];
+let allFolders = [];
 let selectedFolderId = 'inbox';
 let selectedFolderName = 'Inbox';
 let settingsPage = "menu";
@@ -80,7 +81,8 @@ const ui = {
   viewSettings: document.getElementById('view-settings'),
   settingsBack: document.getElementById('btn-back-settings'),
   settingsTitle: document.getElementById('settings-title'),
-  settingsContent: document.getElementById('settings-content')
+  settingsContent: document.getElementById('settings-content'),
+  pickerSearch: document.getElementById('input-picker-search')
 };
 
 // --- INITIALIZATION ---
@@ -187,54 +189,164 @@ function updateModeUI() {
 }
 
 // --- FOLDERS ---
-async function loadFolders(parentId) {
+async function loadFolders() {
   if (!currentUser) return;
   ui.pickerList.innerHTML = '<div class="loading-spinner"></div>';
-  renderBreadcrumbs();
+  ui.pickerSearch.value = "";
   try {
     const foldersRef = collection(db, "users", currentUser.uid, "v2_folders");
     const q = query(foldersRef, where("deletedAt", "==", null));
     const snap = await getDocs(q);
-    ui.pickerList.innerHTML = '';
-    if (snap.empty) ui.pickerList.innerHTML = '<div style="padding:20px; text-align:center; color:#666">No folders found</div>';
+
+    allFolders = [];
     snap.forEach(docSnap => {
-      const f = docSnap.data();
-      const el = document.createElement('div');
-      el.className = 'folder-item';
-      el.innerHTML = `
-        <div class="folder-content" style="flex:1; display:flex; align-items:center; gap:12px;">
-          <span class="folder-icon" style="color: ${f.color ? '#' + f.color.toString(16) : '#666'}">📁</span>
-          <span class="folder-name">${f.title}</span>
-        </div>
-        ${f.id === 'inbox' ? '' : '<span class="folder-arrow">›</span>'} 
-      `;
-      el.querySelector('.folder-content').onclick = () => {
-        selectedFolderId = f.id;
-        selectedFolderName = f.title;
-        ui.folderDisplay.textContent = selectedFolderName;
-        ui.picker.classList.remove('active');
-        chrome.storage.local.set({ lastUsedFolderId: selectedFolderId, lastUsedFolderName: selectedFolderName });
-      };
-      ui.pickerList.appendChild(el);
+      allFolders.push(docSnap.data());
     });
+
+    renderFolderList();
   } catch (e) {
     console.error(e);
     ui.pickerList.innerHTML = 'Error loading folders';
   }
 }
 
-function renderBreadcrumbs() {
-  ui.breadcrumbs.innerHTML = folderStack.map((c, i) => {
-    const isLast = i === folderStack.length - 1;
-    return `<span class="crumb ${isLast ? 'active' : ''}" onclick="jumpToCrumb(${i})">${c.title}</span>`;
-  }).join('<span class="crumb-separator">/</span>');
-  window.jumpToCrumb = (index) => {
-    folderStack = folderStack.slice(0, index + 1);
-    loadFolders('root');
+function renderFolderList(query = "") {
+  ui.pickerList.innerHTML = '';
+  const filtered = allFolders.filter(f =>
+    f.title.toLowerCase().includes(query.toLowerCase())
+  );
+
+  if (filtered.length === 0) {
+    ui.pickerList.innerHTML = `<div style="padding:24px; text-align:center; color:var(--text-secondary); opacity: 0.6;">
+      No folders found ${query ? `matching "${query}"` : ""}
+    </div>`;
+    return;
+  }
+
+  filtered.forEach(f => {
+    const el = document.createElement('div');
+    el.className = `folder-item ${f.id === selectedFolderId ? 'selected' : ''}`;
+
+    // Fix color logic for ARGB (Flutter) vs RGB (CSS)
+    let hexColor = '#FFC107'; // Standard Folder Yellow
+    if (f.color && f.color !== 0) {
+      let rawHex = f.color.toString(16);
+      // If it's AARRGGBB (8 chars), take RRGGBB (last 6)
+      // If it's RRGGBB (6 chars), take it all
+      hexColor = '#' + (rawHex.length >= 6 ? rawHex.slice(-6) : rawHex.padStart(6, '0'));
+    }
+
+    el.innerHTML = `
+        <div class="folder-content" style="flex:1; display:flex; align-items:center; gap:12px;">
+          <span class="folder-icon" style="color: ${hexColor}; font-size: 18px;">📁</span>
+          <span class="folder-name">${f.title}</span>
+        </div>
+      `;
+    el.onclick = () => {
+      selectedFolderId = f.id;
+      selectedFolderName = f.title;
+      ui.folderDisplay.textContent = selectedFolderName;
+      ui.picker.classList.remove('active');
+      chrome.storage.local.set({ lastUsedFolderId: selectedFolderId, lastUsedFolderName: selectedFolderName });
+    };
+    ui.pickerList.appendChild(el);
+  });
+}
+
+async function createNewFolder() {
+  const title = ui.inputCreateFolder.value.trim();
+  if (!title || !currentUser) return;
+
+  const folderId = Date.now().toString();
+  const folderData = {
+    id: folderId,
+    title: title,
+    parentId: 'root',
+    color: 0xFFFFC107, // Material Yellow
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    deletedAt: null
   };
+
+  try {
+    ui.btnConfirmCreate.disabled = true;
+    await setDoc(doc(db, "users", currentUser.uid, "v2_folders", folderId), folderData);
+    ui.inputCreateFolder.value = "";
+    ui.createFolderBar.classList.add('hidden');
+    await loadFolders();
+  } catch (e) {
+    console.error("Error creating folder:", e);
+    alert("Failed to create folder");
+  } finally {
+    ui.btnConfirmCreate.disabled = false;
+  }
+}
+
+function renderBreadcrumbs() {
+  // Breadcrumbs removed in favor of flat searchable selector
+  ui.breadcrumbs.innerHTML = '';
 }
 
 // --- TABS & BATCH ---
+const SYNONYMS = {
+  'yt': 'youtube',
+  'youtube': 'yt',
+  'twt': 'twitter',
+  'twitter': 'twt',
+  'fb': 'facebook',
+  'facebook': 'fb',
+  'gh': 'github',
+  'github': 'gh'
+};
+
+const DOMAIN_MAP = {
+  'youtube.com': ['video', 'youtube'],
+  'm.youtube.com': ['video', 'youtube'],
+  'vimeo.com': ['video'],
+  'github.com': ['code', 'github'],
+  'stackoverflow.com': ['code', 'help'],
+  'reddit.com': ['community', 'social'],
+  'twitter.com': ['social', 'twitter'],
+  'x.com': ['social', 'twitter'],
+  'medium.com': ['article', 'reading'],
+  'dev.to': ['article', 'code']
+};
+
+function getAutoSuggestions(domain, title) {
+  let suggestions = new Set();
+
+  // 1. Domain matches
+  for (const [key, tgs] of Object.entries(DOMAIN_MAP)) {
+    if (domain.includes(key)) tgs.forEach(t => suggestions.add(t));
+  }
+
+  // 2. Keyword matches in title
+  const keywords = {
+    'tutorial': 'learning',
+    'guide': 'learning',
+    'recipe': 'food',
+    'news': 'news',
+    'course': 'learning',
+    'documentation': 'docs'
+  };
+
+  const lowerTitle = title.toLowerCase();
+  for (const [kw, tg] of Object.entries(keywords)) {
+    if (lowerTitle.includes(kw)) suggestions.add(tg);
+  }
+
+  // 3. Synonym/Alias normalization based on knownTags
+  let finalSuggestions = Array.from(suggestions).map(s => {
+    // Check if user already uses a known synonym
+    for (const [syn, orig] of Object.entries(SYNONYMS)) {
+      if (s === orig && knownTags.includes(syn)) return syn;
+    }
+    return s;
+  });
+
+  return [...new Set(finalSuggestions)].filter(s => !tags.includes(s));
+}
+
 function captureTabWithMetadata() {
   const container = document.getElementById('image-preview-container');
   if (container) {
@@ -284,6 +396,10 @@ function captureTabWithMetadata() {
 
           // Check for duplicates after capturing URL
           checkDuplicate(capturedUrl);
+
+          // Auto-tagging suggestions
+          suggestedTags = getAutoSuggestions(capturedDomain, tab.title);
+          renderSuggestions();
 
           // Update UI to show image preview if available
           if (capturedImage) {
@@ -364,9 +480,18 @@ function updateBatchButton() {
 // --- TAGS ---
 function addTag(text) {
   const clean = text.trim().toLowerCase();
-  if (clean && !tags.includes(clean)) { tags.push(clean); renderTagsUI(); }
+  if (clean && !tags.includes(clean)) {
+    tags.push(clean);
+    renderTagsUI();
+  }
 }
-function removeTag(text) { tags = tags.filter(t => t !== text); renderTagsUI(); }
+function removeTag(text) {
+  tags = tags.filter(t => t !== text);
+  // If it was a suggested tag, put it back in suggestedTags
+  // We can re-check suggestions based on domain/title
+  captureTabWithMetadata();
+  renderTagsUI();
+}
 function renderTagsUI() {
   const existing = ui.tagContainer.querySelectorAll('.tag');
   existing.forEach(e => e.remove());
@@ -381,13 +506,44 @@ function renderSuggestions() {
   let box = document.getElementById('tag-suggestions');
   if (!box) { box = document.createElement('div'); box.id = 'tag-suggestions'; ui.tagSuggestions.appendChild(box); }
   const val = ui.inputTags.value.toLowerCase();
+
+  // 1. Combine knownTags matching with auto-suggestedTags
   const matches = knownTags.filter(t => t.includes(val) && !tags.includes(t)).slice(0, 5);
-  box.innerHTML = '';
-  matches.forEach(t => {
-    const el = document.createElement('span'); el.className = 'tag suggestion'; el.textContent = `#${t}`;
-    el.onclick = () => { addTag(t); ui.inputTags.value = ''; renderSuggestions(); };
-    box.appendChild(el);
+
+  // 2. Add suggestedTags (limited to a reasonable number, e.g., 6)
+  let count = 0;
+  suggestedTags.forEach(st => {
+    if (count < 6 && !matches.includes(st) && !tags.includes(st)) {
+      matches.push(st);
+      count++;
+    }
   });
+
+  box.innerHTML = '';
+  if (matches.length === 0) return;
+
+  // Header/Label
+  const header = document.createElement('div');
+  header.className = 'suggestions-header';
+  header.textContent = val ? 'MATCHING TAGS' : 'SUGGESTED TAGS';
+  box.appendChild(header);
+
+  // Scrollable Row
+  const row = document.createElement('div');
+  row.className = 'suggestions-row';
+
+  matches.forEach(t => {
+    const el = document.createElement('span');
+    el.className = 'tag suggestion';
+    el.textContent = `#${t}`;
+    el.onclick = () => {
+      addTag(t);
+      ui.inputTags.value = '';
+      renderSuggestions();
+    };
+    row.appendChild(el);
+  });
+  box.appendChild(row);
 }
 
 // --- SAVE ---
@@ -479,11 +635,30 @@ function setupEventListeners() {
     updateModeUI();
   });
   ui.btnRefresh.onclick = () => loadBatchTabs();
-  ui.folderTrigger.onclick = () => { folderStack = [{ id: 'inbox', title: 'Inbox' }]; loadFolders('root'); ui.picker.classList.add('active'); };
+  ui.folderTrigger.onclick = () => {
+    loadFolders();
+    ui.picker.classList.add('active');
+  };
   ui.pickerBack.onclick = () => { ui.picker.classList.remove('active'); };
   ui.pickerSelect.onclick = () => { ui.folderDisplay.textContent = selectedFolderName; ui.picker.classList.remove('active'); };
+
+  // Folder Creation UI
+  ui.btnCreateFolder.onclick = () => {
+    ui.createFolderBar.classList.remove('hidden');
+    ui.inputCreateFolder.focus();
+  };
+  ui.btnCancelCreate.onclick = () => {
+    ui.createFolderBar.classList.add('hidden');
+    ui.inputCreateFolder.value = "";
+  };
+  ui.btnConfirmCreate.onclick = createNewFolder;
+  ui.inputCreateFolder.onkeydown = (e) => {
+    if (e.key === 'Enter') createNewFolder();
+  };
+
   ui.inputTags.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(ui.inputTags.value); ui.inputTags.value = ''; renderSuggestions(); } });
   ui.inputTags.addEventListener('input', renderSuggestions);
+  ui.pickerSearch.addEventListener('input', (e) => renderFolderList(e.target.value));
   ui.saveBtn.onclick = handleSave;
 }
 

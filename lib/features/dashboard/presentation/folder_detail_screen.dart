@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import '../domain/folder_model.dart';
@@ -620,25 +621,33 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                   child: Center(child: Text('Error: $err'))),
               data: (links) => links.isEmpty
                   ? SliverFillRemaining(
+                      hasScrollBody: false,
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.link_off_rounded,
-                                size: 64,
-                                color:
-                                    colorScheme.outline.withValues(alpha: 0.4)),
-                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(Icons.link_off_rounded,
+                                  size: 64,
+                                  color: colorScheme.outline
+                                      .withValues(alpha: 0.4)),
+                            ),
+                            const SizedBox(height: 24),
                             Text(
-                              'No links yet',
+                              'No links here yet',
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: colorScheme.outline,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Tap + to add your first link',
+                              'Tap the + button to save your first link',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color:
                                     colorScheme.outline.withValues(alpha: 0.6),
@@ -710,68 +719,150 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     final colorScheme = theme.colorScheme;
     return Column(
       children: [
-        ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          tileColor: isSelected
-              ? colorScheme.primaryContainer.withValues(alpha: 0.5)
-              : null,
-          leading: (link.imageUrl != null && link.imageUrl!.isNotEmpty)
-              ? Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    image: DecorationImage(
-                      image: NetworkImage(link.imageUrl!),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                )
-              : (isSelected
-                  ? Icon(Icons.check_circle, color: primaryColor)
-                  : Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.link, color: primaryColor),
-                    )),
-          title: Text(
-            link.title,
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Slidable(
+          enabled: !_isSelectionMode,
+          key: ValueKey(link.id),
+          endActionPane: ActionPane(
+            motion: const ScrollMotion(),
+            extentRatio: 0.45,
             children: [
-              Text(
-                link.domain ?? link.url,
-                style: TextStyle(color: colorScheme.outline),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              SlidableAction(
+                onPressed: (_) {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    backgroundColor: theme.colorScheme.surface,
+                    builder: (_) => _AddLinkSheet(
+                      folderId: widget.folderId,
+                      primaryColor: primaryColor,
+                      existingLink: link,
+                    ),
+                  );
+                },
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                icon: Icons.edit_outlined,
+                label: 'Edit',
               ),
-              Text(
-                timeago.format(link.createdAt, allowFromNow: true),
-                style: TextStyle(color: colorScheme.outline, fontSize: 12),
+              SlidableAction(
+                onPressed: (_) {
+                  ref
+                      .read(folderDetailControllerProvider(widget.folderId)
+                          .notifier)
+                      .deleteLink(link.id);
+                  _showPremiumSnackBar(context, "Link deleted");
+                },
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+                icon: Icons.delete_outline,
+                label: 'Delete',
               ),
             ],
           ),
-          trailing: IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: () => _showLinkOptions(context, ref, link, primaryColor),
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            tileColor: isSelected
+                ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+                : null,
+            leading: (link.imageUrl != null && link.imageUrl!.isNotEmpty)
+                ? Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      image: DecorationImage(
+                        image: NetworkImage(link.imageUrl!),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  )
+                : (isSelected
+                    ? Icon(Icons.check_circle, color: primaryColor)
+                    : Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.link, color: primaryColor, size: 24),
+                      )),
+            title: Text(
+              link.title,
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        link.domain ?? link.url,
+                        style:
+                            TextStyle(color: colorScheme.outline, fontSize: 13),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      timeago.format(link.createdAt, allowFromNow: true),
+                      style:
+                          TextStyle(color: colorScheme.outline, fontSize: 11),
+                    ),
+                  ],
+                ),
+                if (link.tags != null && link.tags.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: (link.tags as List)
+                        .map((tag) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: primaryColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(
+                                  color: primaryColor.withValues(alpha: 0.2),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Text(
+                                '#$tag',
+                                style: TextStyle(
+                                  color: primaryColor,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+            trailing: IconButton(
+              icon: const Icon(Icons.more_vert, size: 20),
+              onPressed: () =>
+                  _showLinkOptions(context, ref, link, primaryColor),
+            ),
+            onTap: () {
+              if (_isSelectionMode) {
+                _toggleSelection(link.id);
+              } else {
+                _launchURL(context, link.url);
+              }
+            },
+            onLongPress: () =>
+                _showLinkOptions(context, ref, link, primaryColor),
           ),
-          onTap: () {
-            if (_isSelectionMode) {
-              _toggleSelection(link.id);
-            } else {
-              _launchURL(context, link.url);
-            }
-          },
-          onLongPress: () => _showLinkOptions(context, ref, link, primaryColor),
         ),
         if (!isLast)
           Divider(

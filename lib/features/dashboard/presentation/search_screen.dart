@@ -58,7 +58,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           if (link.createdAt.isAfter(range.end)) return false;
         } else {
           if (link.createdAt.isBefore(range.start) ||
-              link.createdAt.isAfter(range.end)) return false;
+              link.createdAt.isAfter(range.end)) {
+            return false;
+          }
         }
       }
 
@@ -263,11 +265,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search, size: 48, color: colorScheme.outline),
-            const SizedBox(height: 12),
-            Text("Search your links",
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.search_rounded,
+                  size: 64, color: colorScheme.outline.withValues(alpha: 0.4)),
+            ),
+            const SizedBox(height: 24),
+            Text("Find what you need",
+                style: theme.textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text("Search by title, URL, or notes",
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color:
+                        colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
           ],
         ),
       );
@@ -306,11 +323,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off, size: 48, color: colorScheme.outline),
-            const SizedBox(height: 12),
-            Text("No links found",
-                style: theme.textTheme.bodyLarge
-                    ?.copyWith(color: colorScheme.onSurfaceVariant)),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.search_off_rounded,
+                  size: 64, color: colorScheme.outline.withValues(alpha: 0.4)),
+            ),
+            const SizedBox(height: 24),
+            Text("No results found",
+                style: theme.textTheme.titleMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text("Try different keywords or tags",
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color:
+                        colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
           ],
         ),
       );

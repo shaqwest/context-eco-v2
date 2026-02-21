@@ -35,11 +35,27 @@ class TrashScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.delete_outline,
-                      size: 64, color: colorScheme.outline),
-                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.delete_sweep_rounded,
+                        size: 64,
+                        color: colorScheme.outline.withValues(alpha: 0.4)),
+                  ),
+                  const SizedBox(height: 24),
                   Text("Trash is empty",
-                      style: TextStyle(color: colorScheme.outline)),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colorScheme.outline,
+                        fontWeight: FontWeight.bold,
+                      )),
+                  const SizedBox(height: 8),
+                  Text("Items you delete will appear here",
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.outline.withValues(alpha: 0.6),
+                      )),
                 ],
               ),
             );
