@@ -62,9 +62,21 @@ GoRouter goRouter(Ref ref) {
                     name: 'folder_detail',
                     builder: (context, state) {
                       final folderId = state.pathParameters['fid']!;
-                      final folder = state.extra as FolderModel?;
+                      final extra = state.extra;
+                      FolderModel? folder;
+                      Map<String, dynamic>? initialMetadata;
+
+                      if (extra is FolderModel) {
+                        folder = extra;
+                      } else if (extra is Map<String, dynamic>) {
+                        initialMetadata = extra;
+                      }
+
                       return FolderDetailScreen(
-                          folderId: folderId, folder: folder);
+                        folderId: folderId,
+                        folder: folder,
+                        initialMetadata: initialMetadata,
+                      );
                     },
                   ),
                 ],

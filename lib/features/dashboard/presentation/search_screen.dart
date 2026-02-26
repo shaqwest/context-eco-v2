@@ -443,8 +443,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       DatePreset.anyTime;
                   ref.read(customDateRangeProvider.notifier).state = null;
 
-                  context.goNamed('folder_detail',
-                      pathParameters: {'fid': folder.id});
+                  context.goNamed('folder_detail', pathParameters: {
+                    'fid': folder.id
+                  }, extra: {
+                    'title': folder.title,
+                    'color': folder.color,
+                  });
                 },
               ),
             );

@@ -13,8 +13,14 @@ import 'package:context_app_v2/core/services/metadata_service.dart';
 class FolderDetailScreen extends ConsumerStatefulWidget {
   final String folderId;
   final FolderModel? folder;
+  final Map<String, dynamic>? initialMetadata;
 
-  const FolderDetailScreen({super.key, required this.folderId, this.folder});
+  const FolderDetailScreen({
+    super.key,
+    required this.folderId,
+    this.folder,
+    this.initialMetadata,
+  });
 
   @override
   ConsumerState<FolderDetailScreen> createState() => _FolderDetailScreenState();
@@ -524,8 +530,12 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                 onTap: i < breadcrumbs.length - 1
                     ? () {
                         // Navigate to ancestor folder
-                        context.goNamed('folder_detail',
-                            pathParameters: {'fid': breadcrumbs[i].id});
+                        context.goNamed('folder_detail', pathParameters: {
+                          'fid': breadcrumbs[i].id
+                        }, extra: {
+                          'title': breadcrumbs[i].title,
+                          'color': breadcrumbs[i].color
+                        });
                       }
                     : null, // Current folder - no action
                 child: Padding(
@@ -561,9 +571,15 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    // Prioritize folder from state (async), fallback to widget.folder (initial)
+    // Prioritize folder from state (async), fallback to widget.folder (initial model),
+    // or widget.initialMetadata (basic map passed during navigation)
     final effectiveFolder = detailState.value?.folder ?? widget.folder;
-    final primaryColor = effectiveFolder?.uiColor ?? colorScheme.primary;
+    final primaryColor = effectiveFolder?.uiColor ??
+        (widget.initialMetadata != null
+            ? Color(widget.initialMetadata!['color'] as int)
+            : colorScheme.primary);
+    final title =
+        effectiveFolder?.title ?? widget.initialMetadata?['title'] ?? 'Folder';
 
     return PopScope(
       canPop: !_isSearching && !_isSelectionMode,
@@ -741,7 +757,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Text(
-                            effectiveFolder?.title ?? 'Folder',
+                            title,
                             style: TextStyle(
                                 color: colorScheme.onSurface,
                                 fontWeight: FontWeight.bold,
@@ -918,7 +934,13 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                       color: colorScheme.outline),
                                   onTap: () {
                                     context.goNamed('folder_detail',
-                                        pathParameters: {'fid': subfolder.id});
+                                        pathParameters: {
+                                          'fid': subfolder.id
+                                        },
+                                        extra: {
+                                          'title': subfolder.title,
+                                          'color': subfolder.color,
+                                        });
                                   },
                                 ),
                               ),

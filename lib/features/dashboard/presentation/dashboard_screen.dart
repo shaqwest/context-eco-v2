@@ -306,6 +306,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                             context.goNamed('folder_detail',
                                                 pathParameters: {
                                                   'fid': folder.id
+                                                },
+                                                extra: {
+                                                  'title': folder.title,
+                                                  'color': folder.color,
                                                 });
                                           }
                                         },
