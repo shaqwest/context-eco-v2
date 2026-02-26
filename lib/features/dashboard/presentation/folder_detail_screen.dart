@@ -116,6 +116,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   void _showAddMenu(BuildContext context, Color primaryColor) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isInbox = widget.folderId == FolderModel.inboxId;
 
     showModalBottomSheet(
       context: context,
@@ -137,31 +138,34 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
+              // Hide "New Folder" for Inbox — it's a flat link receiver
+              if (!isInbox) ...[
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  leading: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.create_new_folder_rounded,
+                        color: primaryColor, size: 22),
                   ),
-                  child: Icon(Icons.create_new_folder_rounded,
-                      color: primaryColor, size: 22),
+                  title: Text('New Folder',
+                      style: theme.textTheme.bodyLarge
+                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  subtitle: Text('Create a subfolder',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showFolderSheet(context, primaryColor: primaryColor);
+                  },
                 ),
-                title: Text('New Folder',
-                    style: theme.textTheme.bodyLarge
-                        ?.copyWith(fontWeight: FontWeight.w600)),
-                subtitle: Text('Create a subfolder',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showFolderSheet(context, primaryColor: primaryColor);
-                },
-              ),
-              const SizedBox(height: 4),
+                const SizedBox(height: 4),
+              ],
               ListTile(
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
@@ -610,7 +614,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: _isSearching ? null : 180,
+              expandedHeight: _isSearching ? null : (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 200.0),
               pinned: true,
               backgroundColor: _isSelectionMode
                   ? colorScheme.primaryContainer
@@ -880,7 +884,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                 key: ValueKey('folder_${subfolder.id}'),
                                 endActionPane: ActionPane(
                                   motion: const ScrollMotion(),
-                                  extentRatio: 0.3,
+                                  extentRatio: 0.2,
                                   children: [
                                     SlidableAction(
                                       onPressed: (_) {
@@ -896,7 +900,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                       backgroundColor: colorScheme.error,
                                       foregroundColor: colorScheme.onError,
                                       icon: Icons.delete_outline,
-                                      label: 'Delete',
                                     ),
                                   ],
                                 ),
@@ -1175,7 +1178,7 @@ class LinkItem extends ConsumerWidget {
         key: ValueKey(link.id),
         endActionPane: ActionPane(
           motion: const ScrollMotion(),
-          extentRatio: 0.45,
+          extentRatio: 0.35,
           children: [
             if (onEdit != null)
               SlidableAction(
@@ -1183,7 +1186,6 @@ class LinkItem extends ConsumerWidget {
                 backgroundColor: colorScheme.primary,
                 foregroundColor: colorScheme.onPrimary,
                 icon: Icons.edit_outlined,
-                label: 'Edit',
               ),
             if (onDelete != null)
               SlidableAction(
@@ -1191,7 +1193,6 @@ class LinkItem extends ConsumerWidget {
                 backgroundColor: colorScheme.error,
                 foregroundColor: colorScheme.onError,
                 icon: Icons.delete_outline,
-                label: 'Delete',
               ),
           ],
         ),

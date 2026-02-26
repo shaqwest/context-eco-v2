@@ -638,14 +638,13 @@ class _InboxItem extends ConsumerWidget {
             key: ValueKey(folder.id),
             endActionPane: ActionPane(
               motion: const ScrollMotion(),
-              extentRatio: 0.45,
+              extentRatio: 0.35,
               children: [
                 SlidableAction(
                   onPressed: (_) => onEdit(),
                   backgroundColor: colorScheme.primary,
                   foregroundColor: colorScheme.onPrimary,
                   icon: Icons.edit_outlined,
-                  label: 'Edit',
                 ),
                 SlidableAction(
                   onPressed: (_) => ref
@@ -654,7 +653,6 @@ class _InboxItem extends ConsumerWidget {
                   backgroundColor: colorScheme.error,
                   foregroundColor: colorScheme.onError,
                   icon: Icons.delete_outline,
-                  label: 'Delete',
                 ),
               ],
             ),
