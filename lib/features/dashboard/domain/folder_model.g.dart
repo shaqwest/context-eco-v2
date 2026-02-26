@@ -27,13 +27,14 @@ class FolderModelImplAdapter extends TypeAdapter<_$FolderModelImpl> {
       createdAt: fields[7] as DateTime,
       updatedAt: fields[8] as DateTime,
       deletedAt: fields[9] as DateTime?,
+      parentFolderId: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, _$FolderModelImpl obj) {
     writer
-      ..writeByte(10)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -52,6 +53,8 @@ class FolderModelImplAdapter extends TypeAdapter<_$FolderModelImpl> {
       ..write(obj.updatedAt)
       ..writeByte(9)
       ..write(obj.deletedAt)
+      ..writeByte(10)
+      ..write(obj.parentFolderId)
       ..writeByte(5)
       ..write(obj.tags);
   }

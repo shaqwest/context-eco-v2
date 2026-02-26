@@ -124,7 +124,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         drawer: const _DashboardDrawer(),
         floatingActionButton: _isSelectionMode
             ? null
-            : _NewFolderFab(onPressed: () => _showFolderSheet(context)),
+            : FloatingActionButton(
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                elevation: 4,
+                child: const Icon(Icons.add),
+                onPressed: () => _showFolderSheet(context),
+              ),
         body: SafeArea(
           child: dashboardState.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -133,13 +139,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               final allFolders = data.folders;
               final allLinks = data.allLinks;
 
-              // Show all folders, sorted
+              // Show only root-level folders, sorted
               final inbox = allFolders.where((f) => f.isInbox).toList();
-              final rest = allFolders.where((f) => !f.isInbox).toList();
+              final rest =
+                  allFolders.where((f) => !f.isInbox && f.isRoot).toList();
               rest.sort((a, b) => _folderSort == LinkSortOption.newest
                   ? b.updatedAt.compareTo(a.updatedAt)
                   : a.updatedAt.compareTo(b.updatedAt));
               final visibleFolders = [...inbox, ...rest];
+
+              // Count all items (direct links + subfolders) per folder
+              final itemCounts = <String, int>{};
+              for (final folder in visibleFolders) {
+                final linkCount =
+                    allLinks.where((l) => l.folderId == folder.id).length;
+                final subfolderCount = allFolders
+                    .where((f) => f.parentFolderId == folder.id)
+                    .length;
+                itemCounts[folder.id] = linkCount + subfolderCount;
+              }
 
               return AnimationLimiter(
                 child: CustomScrollView(
@@ -264,9 +282,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                   final folder = visibleFolders[index];
                                   final isSelected =
                                       _selectedIds.contains(folder.id);
-                                  final activeCount = allLinks
-                                      .where((l) => l.folderId == folder.id)
-                                      .length;
+                                  final activeCount =
+                                      itemCounts[folder.id] ?? 0;
                                   return Padding(
                                     padding: const EdgeInsets.only(bottom: 6),
                                     child: Container(
@@ -311,9 +328,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                     final folder = visibleFolders[index];
                                     final isSelected =
                                         _selectedIds.contains(folder.id);
-                                    final activeCount = allLinks
-                                        .where((l) => l.folderId == folder.id)
-                                        .length;
+                                    final activeCount =
+                                        itemCounts[folder.id] ?? 0;
                                     return AnimationConfiguration.staggeredList(
                                       position: index,
                                       duration:

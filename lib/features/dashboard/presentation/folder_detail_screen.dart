@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import '../domain/folder_model.dart';
@@ -102,6 +102,108 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         margin: const EdgeInsets.all(16),
         duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  /// Shows the "+" FAB action sheet with "New Folder" and "New Link" options.
+  void _showAddMenu(BuildContext context, Color primaryColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: colorScheme.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                "Create New",
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.create_new_folder_rounded,
+                      color: primaryColor, size: 22),
+                ),
+                title: Text('New Folder',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(fontWeight: FontWeight.w600)),
+                subtitle: Text('Create a subfolder',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showFolderSheet(context, primaryColor: primaryColor);
+                },
+              ),
+              const SizedBox(height: 4),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.add_link_rounded,
+                      color: primaryColor, size: 22),
+                ),
+                title: Text('New Link',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(fontWeight: FontWeight.w600)),
+                subtitle: Text('Save a new link',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: colorScheme.surface,
+                    showDragHandle: true,
+                    builder: (_) => _AddLinkSheet(
+                        folderId: widget.folderId, primaryColor: primaryColor),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Shows the folder creation bottom sheet (for subfolders).
+  void _showFolderSheet(BuildContext context, {required Color primaryColor}) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      builder: (ctx) => _SubfolderSheet(
+        folderId: widget.folderId,
+        primaryColor: primaryColor,
       ),
     );
   }
@@ -258,7 +360,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   void _showMoveSheet(BuildContext context, {LinkModel? singleLink}) {
     final controller =
         ref.read(folderDetailControllerProvider(widget.folderId).notifier);
-    // 'availableFolders' is now fetched asynchronously inside FutureBuilder below
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -275,7 +376,6 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
           minChildSize: 0.4,
           maxChildSize: 0.9,
           builder: (context, scrollController) {
-            // --- FIX: Wrapped in FutureBuilder to handle async data fetch ---
             return FutureBuilder<List<FolderModel>>(
               future: controller.getAvailableFolders(),
               builder: (context, snapshot) {
@@ -380,10 +480,89 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     );
   }
 
+  /// Builds the breadcrumb navigation bar.
+  Widget _buildBreadcrumbs(List<FolderModel> breadcrumbs, Color primaryColor) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            // Home button
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                // Pop all the way back to home
+                Navigator.of(context).popUntil((route) => route.isFirst);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.home_rounded,
+                        size: 16, color: colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Text('Home',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        )),
+                  ],
+                ),
+              ),
+            ),
+            // Breadcrumb segments
+            for (int i = 0; i < breadcrumbs.length; i++) ...[
+              Icon(Icons.chevron_right,
+                  size: 16, color: colorScheme.outline.withValues(alpha: 0.5)),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: i < breadcrumbs.length - 1
+                    ? () {
+                        // Navigate to this ancestor folder
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst);
+                        // Push each folder in the path
+                        for (int j = 0; j <= i; j++) {
+                          context.pushNamed('folder_detail',
+                              pathParameters: {'fid': breadcrumbs[j].id},
+                              extra: breadcrumbs[j]);
+                        }
+                      }
+                    : null, // Current folder - no action
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Text(
+                    breadcrumbs[i].title,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: i == breadcrumbs.length - 1
+                          ? primaryColor
+                          : colorScheme.onSurfaceVariant,
+                      fontWeight: i == breadcrumbs.length - 1
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   // --- MAIN BUILD ---
   @override
   Widget build(BuildContext context) {
-    final linksState =
+    final detailState =
         ref.watch(folderDetailControllerProvider(widget.folderId));
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -413,16 +592,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                 backgroundColor: primaryColor,
                 foregroundColor: colorScheme.onPrimary,
                 child: const Icon(Icons.add),
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: colorScheme.surface,
-                    showDragHandle: true,
-                    builder: (_) => _AddLinkSheet(
-                        folderId: widget.folderId, primaryColor: primaryColor),
-                  );
-                },
+                onPressed: () => _showAddMenu(context, primaryColor),
               ),
         body: CustomScrollView(
           slivers: [
@@ -538,7 +708,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                             ),
                             textAlignVertical: TextAlignVertical.center,
                             decoration: InputDecoration(
-                              hintText: "Search links...",
+                              hintText: "Search links & folders...",
                               hintStyle: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurface
                                     .withValues(alpha: 0.4),
@@ -613,93 +783,179 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                     ),
             ),
 
-            // --- LIST ---
-            linksState.when(
+            // --- BREADCRUMBS ---
+            detailState.maybeWhen(
+              data: (data) => data.breadcrumbs.length > 1
+                  ? SliverToBoxAdapter(
+                      child: _buildBreadcrumbs(data.breadcrumbs, primaryColor),
+                    )
+                  : const SliverToBoxAdapter(child: SizedBox.shrink()),
+              orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
+
+            // --- CONTENT ---
+            detailState.when(
               loading: () => const SliverFillRemaining(
                   child: Center(child: CircularProgressIndicator())),
               error: (err, stack) => SliverFillRemaining(
                   child: Center(child: Text('Error: $err'))),
-              data: (links) => links.isEmpty
-                  ? SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(24),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.link_off_rounded,
-                                  size: 64,
-                                  color: colorScheme.outline
-                                      .withValues(alpha: 0.4)),
+              data: (data) {
+                final links = data.links;
+                final subfolders = data.subfolders;
+
+                if (links.isEmpty && subfolders.isEmpty) {
+                  return SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(height: 24),
-                            Text(
-                              'No links here yet',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colorScheme.outline,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Tap the + button to save your first link',
-                              style: theme.textTheme.bodySmall?.copyWith(
+                            child: Icon(Icons.link_off_rounded,
+                                size: 64,
                                 color:
-                                    colorScheme.outline.withValues(alpha: 0.6),
+                                    colorScheme.outline.withValues(alpha: 0.4)),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Nothing here yet',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colorScheme.outline,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Tap the + button to add a folder or link',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.outline.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return SliverList(
+                  delegate: SliverChildListDelegate([
+                    // --- SUBFOLDERS SECTION ---
+                    if (subfolders.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+                        child: Text("Folders",
+                            style: theme.textTheme.titleSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5)),
+                      ),
+                      ...subfolders.map((subfolder) => Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 3),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.4),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Slidable(
+                                key: ValueKey('folder_${subfolder.id}'),
+                                endActionPane: ActionPane(
+                                  motion: const ScrollMotion(),
+                                  extentRatio: 0.3,
+                                  children: [
+                                    SlidableAction(
+                                      onPressed: (_) {
+                                        ref
+                                            .read(
+                                                folderDetailControllerProvider(
+                                                        widget.folderId)
+                                                    .notifier)
+                                            .deleteFolder(subfolder.id);
+                                        _showPremiumSnackBar(
+                                            context, "Folder deleted");
+                                      },
+                                      backgroundColor: colorScheme.error,
+                                      foregroundColor: colorScheme.onError,
+                                      icon: Icons.delete_outline,
+                                      label: 'Delete',
+                                    ),
+                                  ],
+                                ),
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 4),
+                                  leading: Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: Color(subfolder.color)
+                                          .withValues(alpha: 0.2),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(subfolder.icon,
+                                        color: Color(subfolder.color),
+                                        size: 20),
+                                  ),
+                                  title: Text(
+                                    subfolder.title,
+                                    style:
+                                        theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    'Folder',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant),
+                                  ),
+                                  trailing: Icon(Icons.chevron_right,
+                                      color: colorScheme.outline),
+                                  onTap: () {
+                                    context.pushNamed('folder_detail',
+                                        pathParameters: {'fid': subfolder.id},
+                                        extra: subfolder);
+                                  },
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                          )),
+                      const SizedBox(height: 8),
+                    ],
+
+                    // --- LINKS SECTION ---
+                    if (links.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+                        child: Text("Links",
+                            style: theme.textTheme.titleSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5)),
                       ),
-                    )
-                  : _hasAnimated
-                      // ── PLAIN list after first render (no animation jank)
-                      ? SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final link = links[index];
-                              final isSelected = _selectedIds.contains(link.id);
-                              return _buildLinkTile(
-                                  context, ref, link, isSelected,
-                                  primaryColor: primaryColor,
-                                  isLast: index == links.length - 1);
-                            },
-                            childCount: links.length,
-                          ),
-                        )
-                      // ── ANIMATED list on first load only
-                      : AnimationLimiter(
-                          child: SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final link = links[index];
-                                final isSelected =
-                                    _selectedIds.contains(link.id);
-                                return AnimationConfiguration.staggeredList(
-                                  position: index,
-                                  duration: const Duration(milliseconds: 375),
-                                  child: SlideAnimation(
-                                    verticalOffset: 50.0,
-                                    child: FadeInAnimation(
-                                      child: _buildLinkTile(
-                                          context, ref, link, isSelected,
-                                          primaryColor: primaryColor,
-                                          isLast: index == links.length - 1),
-                                    ),
-                                  ),
-                                );
-                              },
-                              childCount: links.length,
-                            ),
-                          ),
-                        ),
+                      ...links.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final link = entry.value;
+                        final isSelected = _selectedIds.contains(link.id);
+                        return _buildLinkTile(context, ref, link, isSelected,
+                            primaryColor: primaryColor,
+                            isLast: index == links.length - 1);
+                      }),
+                    ],
+
+                    const SizedBox(height: 80),
+                  ]),
+                );
+              },
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 80)),
           ],
         ),
       ),
@@ -887,6 +1143,254 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   }
 }
 
+// ═══════════════════════════════════════════
+//  Subfolder Creation Sheet
+// ═══════════════════════════════════════════
+class _SubfolderSheet extends ConsumerStatefulWidget {
+  final String folderId;
+  final Color primaryColor;
+
+  const _SubfolderSheet({required this.folderId, required this.primaryColor});
+
+  @override
+  ConsumerState<_SubfolderSheet> createState() => _SubfolderSheetState();
+}
+
+class _SubfolderSheetState extends ConsumerState<_SubfolderSheet> {
+  late TextEditingController _controller;
+  late Color _selectedColor;
+  late int _selectedIconCode;
+
+  static const List<Color> _palette = [
+    Color(0xFF6C63FF),
+    Color(0xFF1A73E8),
+    Color(0xFF0B8043),
+    Color(0xFF137333),
+    Color(0xFFE37400),
+    Color(0xFFD93025),
+    Color(0xFFC5221F),
+    Color(0xFF8430CE),
+    Color(0xFFE91E63),
+    Color(0xFF009688),
+    Color(0xFF00BCD4),
+    Color(0xFFFFA000),
+    Color(0xFF795548),
+    Color(0xFF607D8B),
+  ];
+
+  static const List<IconData> _icons = [
+    Icons.folder_rounded,
+    Icons.work_rounded,
+    Icons.school_rounded,
+    Icons.home_rounded,
+    Icons.favorite_rounded,
+    Icons.star_rounded,
+    Icons.shopping_cart_rounded,
+    Icons.terminal_rounded,
+    Icons.flight_rounded,
+    Icons.restaurant_rounded,
+    Icons.fitness_center_rounded,
+    Icons.movie_rounded,
+    Icons.music_note_rounded,
+    Icons.palette_rounded,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+    _selectedColor = widget.primaryColor;
+    _selectedIconCode = Icons.folder_rounded.codePoint;
+  }
+
+  void _submit() {
+    if (_controller.text.isNotEmpty) {
+      ref
+          .read(folderDetailControllerProvider(widget.folderId).notifier)
+          .addSubfolder(
+            title: _controller.text,
+            color: _selectedColor.toARGB32(),
+            icon: IconData(_selectedIconCode, fontFamily: 'MaterialIcons'),
+          );
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: EdgeInsets.only(
+          left: 24, right: 24, top: 12, bottom: bottomPadding + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              "New Folder",
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+
+            // Folder name input
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              style: TextStyle(color: colorScheme.onSurface),
+              decoration: InputDecoration(
+                labelText: "Folder Name",
+                prefixIcon: Icon(
+                    IconData(_selectedIconCode, fontFamily: 'MaterialIcons'),
+                    color: _selectedColor),
+                filled: true,
+                fillColor:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: colorScheme.primary, width: 2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Icon section
+            Row(
+              children: [
+                Text("Icon",
+                    style: theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 50,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _icons.length,
+                itemBuilder: (context, index) {
+                  final icon = _icons[index];
+                  final isActive = _selectedIconCode == icon.codePoint;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: GestureDetector(
+                      onTap: () =>
+                          setState(() => _selectedIconCode = icon.codePoint),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 50,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? _selectedColor.withValues(alpha: 0.2)
+                              : colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: isActive
+                              ? Border.all(color: _selectedColor, width: 2)
+                              : null,
+                        ),
+                        child: Icon(icon,
+                            color: isActive
+                                ? _selectedColor
+                                : colorScheme.onSurfaceVariant,
+                            size: 24),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Color section
+            Text("Color",
+                style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+
+            GridView.count(
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              children: _palette.map((color) {
+                final isActive = _selectedColor.toARGB32() == color.toARGB32();
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedColor = color),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                      border: isActive
+                          ? Border.all(color: colorScheme.onSurface, width: 3)
+                          : null,
+                      boxShadow: isActive
+                          ? [
+                              BoxShadow(
+                                color: color.withValues(alpha: 0.4),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: isActive
+                        ? Icon(Icons.check_rounded,
+                            color: color.computeLuminance() > 0.5
+                                ? Colors.black
+                                : Colors.white,
+                            size: 18)
+                        : null,
+                  ),
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(height: 32),
+
+            // Submit button
+            FilledButton.icon(
+              onPressed: _submit,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+              ),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                "Create Folder",
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════
+//  Add/Edit Link Sheet (preserved from original)
+// ═══════════════════════════════════════════
 class _AddLinkSheet extends ConsumerStatefulWidget {
   final String folderId;
   final Color primaryColor;
@@ -907,7 +1411,7 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
   late TextEditingController _urlController;
   late TextEditingController _descController;
   late TextEditingController _tagsController;
-  late TextEditingController _imageUrlController; // New
+  late TextEditingController _imageUrlController;
   final FocusNode _urlFocusNode = FocusNode();
   bool _isLoading = false;
 
@@ -919,8 +1423,7 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
     _urlController = TextEditingController(text: link?.url ?? '');
     _descController = TextEditingController(text: link?.description ?? '');
     _tagsController = TextEditingController(text: link?.tags.join(', ') ?? '');
-    _imageUrlController =
-        TextEditingController(text: link?.imageUrl ?? ''); // New
+    _imageUrlController = TextEditingController(text: link?.imageUrl ?? '');
     _urlFocusNode.addListener(_onUrlFocusChange);
   }
 
@@ -932,11 +1435,9 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
     _urlController.dispose();
     _descController.dispose();
     _tagsController.dispose();
-    _imageUrlController.dispose(); // New
+    _imageUrlController.dispose();
     super.dispose();
   }
-
-  // ... (Keep _onUrlFocusChange, _fetchTitle) ...
 
   void _onUrlFocusChange() {
     if (!_urlFocusNode.hasFocus && _urlController.text.isNotEmpty) {
@@ -979,8 +1480,8 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
         url: _urlController.text,
         description: _descController.text,
         tags: tags,
-        imageUrl: _imageUrlController.text.trim(), // New
-        domain: domain, // New
+        imageUrl: _imageUrlController.text.trim(),
+        domain: domain,
       );
     } else {
       await notifier.addLink(
@@ -988,8 +1489,8 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
         url: _urlController.text,
         description: _descController.text,
         tags: tags,
-        imageUrl: _imageUrlController.text.trim(), // New
-        domain: domain, // New
+        imageUrl: _imageUrlController.text.trim(),
+        domain: domain,
       );
     }
     if (mounted) Navigator.pop(context);
@@ -1010,8 +1511,8 @@ class _AddLinkSheetState extends ConsumerState<_AddLinkSheet> {
               _buildTextField('URL', Icons.link, _urlController,
                   focusNode: _urlFocusNode),
               const SizedBox(height: 10),
-              _buildTextField('Image URL (Optional)', Icons.image,
-                  _imageUrlController), // New
+              _buildTextField(
+                  'Image URL (Optional)', Icons.image, _imageUrlController),
               const SizedBox(height: 10),
               _buildTextField(
                   'Description', Icons.description, _descController),

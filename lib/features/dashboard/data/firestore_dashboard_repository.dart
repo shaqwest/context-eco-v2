@@ -69,6 +69,55 @@ class FirestoreDashboardRepository {
     return snapshot.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
   }
 
+  /// Get only root-level folders (no parent).
+  Future<List<FolderModel>> getRootFolders() async {
+    final allFolders = await getFolders();
+    return allFolders.where((f) => f.parentFolderId == null).toList();
+  }
+
+  /// Get direct child folders of a given parent folder.
+  Future<List<FolderModel>> getSubfolders(String parentFolderId) async {
+    final allFolders = await getFolders();
+    return allFolders.where((f) => f.parentFolderId == parentFolderId).toList();
+  }
+
+  /// Recursively collect all descendant folder IDs (children, grandchildren, etc).
+  Future<List<String>> getChildFolderIds(String folderId) async {
+    final allFolders = await getFolders();
+    final result = <String>[];
+    void collect(String parentId) {
+      for (final f in allFolders) {
+        if (f.parentFolderId == parentId) {
+          result.add(f.id);
+          collect(f.id);
+        }
+      }
+    }
+
+    collect(folderId);
+    return result;
+  }
+
+  /// Get all links in a folder AND all its descendant folders (for recursive search).
+  Future<List<LinkModel>> getAllLinksRecursive(String folderId) async {
+    final folderIds = [folderId, ...await getChildFolderIds(folderId)];
+    final allLinks = await getAllActiveLinks();
+    return allLinks.where((l) => folderIds.contains(l.folderId)).toList();
+  }
+
+  /// Build the breadcrumb path for a folder (list of ancestors from root to this folder).
+  Future<List<FolderModel>> getBreadcrumbPath(String folderId) async {
+    final allFolders = await getFolders();
+    final folderMap = {for (final f in allFolders) f.id: f};
+    final path = <FolderModel>[];
+    String? currentId = folderId;
+    while (currentId != null && folderMap.containsKey(currentId)) {
+      path.insert(0, folderMap[currentId]!);
+      currentId = folderMap[currentId]!.parentFolderId;
+    }
+    return path;
+  }
+
   Future<List<dynamic>> getTrashedItems() async {
     final folderSnap =
         await _foldersRef.where('deletedAt', isNull: false).get();
@@ -127,6 +176,7 @@ class FirestoreDashboardRepository {
     final now = DateTime.now().toIso8601String();
     await _foldersRef.doc(folderId).update({'deletedAt': now});
 
+    // Soft-delete all links in this folder
     final linksSnap =
         await _linksRef.where('folderId', isEqualTo: folderId).get();
     final batch = _firestore.batch();
@@ -134,6 +184,19 @@ class FirestoreDashboardRepository {
       batch.update(doc.reference, {'deletedAt': now});
     }
     await batch.commit();
+
+    // Recursively soft-delete child folders
+    final childIds = await getChildFolderIds(folderId);
+    for (final childId in childIds) {
+      await _foldersRef.doc(childId).update({'deletedAt': now});
+      final childLinksSnap =
+          await _linksRef.where('folderId', isEqualTo: childId).get();
+      final childBatch = _firestore.batch();
+      for (var doc in childLinksSnap.docs) {
+        childBatch.update(doc.reference, {'deletedAt': now});
+      }
+      await childBatch.commit();
+    }
   }
 
   Future<void> softDeleteLink(String linkId) async {

@@ -24,11 +24,13 @@ class FolderModel with _$FolderModel {
     @HiveField(7) required DateTime createdAt,
     @HiveField(8) required DateTime updatedAt,
     @HiveField(9) DateTime? deletedAt,
+    @HiveField(10) String? parentFolderId,
   }) = _FolderModel;
 
   Color get uiColor => Color(color);
   IconData get icon => IconData(iconCodePoint, fontFamily: 'MaterialIcons');
   bool get isInbox => id == inboxId;
+  bool get isRoot => parentFolderId == null;
 
   Map<String, dynamic> toMap() {
     return {
@@ -42,6 +44,7 @@ class FolderModel with _$FolderModel {
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       'deletedAt': deletedAt?.toIso8601String(),
+      'parentFolderId': parentFolderId,
     };
   }
 
@@ -64,6 +67,7 @@ class FolderModel with _$FolderModel {
       deletedAt: map['deletedAt'] != null
           ? DateTime.parse(map['deletedAt'] as String).toLocal()
           : null,
+      parentFolderId: map['parentFolderId'] as String?,
     );
   }
 }

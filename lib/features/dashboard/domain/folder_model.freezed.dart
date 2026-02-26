@@ -36,6 +36,8 @@ mixin _$FolderModel {
   DateTime get updatedAt => throw _privateConstructorUsedError;
   @HiveField(9)
   DateTime? get deletedAt => throw _privateConstructorUsedError;
+  @HiveField(10)
+  String? get parentFolderId => throw _privateConstructorUsedError;
 
   @JsonKey(ignore: true)
   $FolderModelCopyWith<FolderModel> get copyWith =>
@@ -58,7 +60,8 @@ abstract class $FolderModelCopyWith<$Res> {
       @HiveField(6) String description,
       @HiveField(7) DateTime createdAt,
       @HiveField(8) DateTime updatedAt,
-      @HiveField(9) DateTime? deletedAt});
+      @HiveField(9) DateTime? deletedAt,
+      @HiveField(10) String? parentFolderId});
 }
 
 /// @nodoc
@@ -84,6 +87,7 @@ class _$FolderModelCopyWithImpl<$Res, $Val extends FolderModel>
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? deletedAt = freezed,
+    Object? parentFolderId = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -126,6 +130,10 @@ class _$FolderModelCopyWithImpl<$Res, $Val extends FolderModel>
           ? _value.deletedAt
           : deletedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      parentFolderId: freezed == parentFolderId
+          ? _value.parentFolderId
+          : parentFolderId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -148,7 +156,8 @@ abstract class _$$FolderModelImplCopyWith<$Res>
       @HiveField(6) String description,
       @HiveField(7) DateTime createdAt,
       @HiveField(8) DateTime updatedAt,
-      @HiveField(9) DateTime? deletedAt});
+      @HiveField(9) DateTime? deletedAt,
+      @HiveField(10) String? parentFolderId});
 }
 
 /// @nodoc
@@ -172,6 +181,7 @@ class __$$FolderModelImplCopyWithImpl<$Res>
     Object? createdAt = null,
     Object? updatedAt = null,
     Object? deletedAt = freezed,
+    Object? parentFolderId = freezed,
   }) {
     return _then(_$FolderModelImpl(
       id: null == id
@@ -214,6 +224,10 @@ class __$$FolderModelImplCopyWithImpl<$Res>
           ? _value.deletedAt
           : deletedAt // ignore: cast_nullable_to_non_nullable
               as DateTime?,
+      parentFolderId: freezed == parentFolderId
+          ? _value.parentFolderId
+          : parentFolderId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -232,7 +246,8 @@ class _$FolderModelImpl extends _FolderModel {
       @HiveField(6) this.description = '',
       @HiveField(7) required this.createdAt,
       @HiveField(8) required this.updatedAt,
-      @HiveField(9) this.deletedAt})
+      @HiveField(9) this.deletedAt,
+      @HiveField(10) this.parentFolderId})
       : _tags = tags,
         super._();
 
@@ -274,10 +289,13 @@ class _$FolderModelImpl extends _FolderModel {
   @override
   @HiveField(9)
   final DateTime? deletedAt;
+  @override
+  @HiveField(10)
+  final String? parentFolderId;
 
   @override
   String toString() {
-    return 'FolderModel(id: $id, title: $title, iconCodePoint: $iconCodePoint, color: $color, itemsCount: $itemsCount, tags: $tags, description: $description, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt)';
+    return 'FolderModel(id: $id, title: $title, iconCodePoint: $iconCodePoint, color: $color, itemsCount: $itemsCount, tags: $tags, description: $description, createdAt: $createdAt, updatedAt: $updatedAt, deletedAt: $deletedAt, parentFolderId: $parentFolderId)';
   }
 
   @override
@@ -300,7 +318,9 @@ class _$FolderModelImpl extends _FolderModel {
             (identical(other.updatedAt, updatedAt) ||
                 other.updatedAt == updatedAt) &&
             (identical(other.deletedAt, deletedAt) ||
-                other.deletedAt == deletedAt));
+                other.deletedAt == deletedAt) &&
+            (identical(other.parentFolderId, parentFolderId) ||
+                other.parentFolderId == parentFolderId));
   }
 
   @override
@@ -315,7 +335,8 @@ class _$FolderModelImpl extends _FolderModel {
       description,
       createdAt,
       updatedAt,
-      deletedAt);
+      deletedAt,
+      parentFolderId);
 
   @JsonKey(ignore: true)
   @override
@@ -335,7 +356,8 @@ abstract class _FolderModel extends FolderModel {
       @HiveField(6) final String description,
       @HiveField(7) required final DateTime createdAt,
       @HiveField(8) required final DateTime updatedAt,
-      @HiveField(9) final DateTime? deletedAt}) = _$FolderModelImpl;
+      @HiveField(9) final DateTime? deletedAt,
+      @HiveField(10) final String? parentFolderId}) = _$FolderModelImpl;
   const _FolderModel._() : super._();
 
   @override
@@ -368,6 +390,9 @@ abstract class _FolderModel extends FolderModel {
   @override
   @HiveField(9)
   DateTime? get deletedAt;
+  @override
+  @HiveField(10)
+  String? get parentFolderId;
   @override
   @JsonKey(ignore: true)
   _$$FolderModelImplCopyWith<_$FolderModelImpl> get copyWith =>

@@ -60,12 +60,16 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
     required String title,
     required int color,
     required IconData icon,
+    String? parentFolderId,
   }) async {
     final repository = ref.read(dashboardRepositoryProvider);
     state = const AsyncValue.loading();
     try {
       await repository.createFolder(
-          title: title, color: color, iconCodePoint: icon.codePoint);
+          title: title,
+          color: color,
+          iconCodePoint: icon.codePoint,
+          parentFolderId: parentFolderId);
       ref.invalidateSelf();
     } catch (e, st) {
       state = AsyncValue.error(e, st);

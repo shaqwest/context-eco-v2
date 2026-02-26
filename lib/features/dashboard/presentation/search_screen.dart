@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/search_state.dart';
 import 'package:context_app_v2/features/links/presentation/link_inspector_sheet.dart';
+import 'package:go_router/go_router.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -66,6 +68,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
       return true;
     }).toList();
+  }
+
+  /// Filter folders by query text.
+  List<FolderModel> _filteredFolders(List<FolderModel> allFolders) {
+    if (_query.isEmpty) return [];
+    final q = _query.toLowerCase();
+    return allFolders
+        .where((f) => f.title.toLowerCase().contains(q) && !f.isInbox)
+        .toList();
+  }
+
+  /// Build a breadcrumb string for a folder.
+  String _folderBreadcrumb(FolderModel folder, List<FolderModel> allFolders) {
+    final folderMap = {for (final f in allFolders) f.id: f};
+    final path = <String>[];
+    String? currentId = folder.parentFolderId;
+    while (currentId != null && folderMap.containsKey(currentId)) {
+      path.insert(0, folderMap[currentId]!.title);
+      currentId = folderMap[currentId]!.parentFolderId;
+    }
+    return path.isEmpty ? 'Root' : path.join(' > ');
+  }
+
+  /// Build a breadcrumb string for a link.
+  String _linkBreadcrumb(LinkModel link, List<FolderModel> allFolders) {
+    final folderMap = {for (final f in allFolders) f.id: f};
+    final parentFolder = folderMap[link.folderId];
+    if (parentFolder == null) return '';
+    final path = <String>[];
+    String? currentId = link.folderId;
+    while (currentId != null && folderMap.containsKey(currentId)) {
+      path.insert(0, folderMap[currentId]!.title);
+      currentId = folderMap[currentId]!.parentFolderId;
+    }
+    return path.join(' > ');
   }
 
   Set<String> _allTags(List<LinkModel> links) {
@@ -157,6 +194,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final colorScheme = theme.colorScheme;
     final dashboardData = ref.watch(dashboardControllerProvider).valueOrNull;
     final allLinks = dashboardData?.allLinks ?? [];
+    final allFolders = dashboardData?.folders ?? [];
     final allTags = _allTags(allLinks);
     final selectedTags = ref.watch(selectedTagsProvider);
     final datePreset = ref.watch(datePresetProvider);
@@ -165,7 +203,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final isFiltering = _query.isNotEmpty ||
         selectedTags.isNotEmpty ||
         datePreset != DatePreset.anyTime;
-    final results = isFiltering ? _filteredLinks(allLinks) : <LinkModel>[];
+    final linkResults = isFiltering ? _filteredLinks(allLinks) : <LinkModel>[];
+    final folderResults =
+        isFiltering ? _filteredFolders(allFolders) : <FolderModel>[];
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -249,7 +289,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             // ─── BODY ───
             Expanded(
               child: isFiltering
-                  ? _buildResults(results, theme, colorScheme)
+                  ? _buildResults(linkResults, folderResults, allFolders, theme,
+                      colorScheme)
                   : _buildRecent(recentSearches, theme, colorScheme),
             ),
           ],
@@ -317,8 +358,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildResults(
-      List<LinkModel> results, ThemeData theme, ColorScheme colorScheme) {
-    if (results.isEmpty) {
+      List<LinkModel> linkResults,
+      List<FolderModel> folderResults,
+      List<FolderModel> allFolders,
+      ThemeData theme,
+      ColorScheme colorScheme) {
+    if (linkResults.isEmpty && folderResults.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -348,96 +393,180 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     }
 
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: results.length,
-      itemBuilder: (context, index) {
-        final link = results[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          elevation: 0,
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: link.imageUrl != null && link.imageUrl!.isNotEmpty
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(link.imageUrl!,
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(Icons.link,
-                                  color: colorScheme.onPrimaryContainer),
-                            )),
-                  )
-                : Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child:
-                        Icon(Icons.link, color: colorScheme.onPrimaryContainer),
+      children: [
+        // --- FOLDER RESULTS ---
+        if (folderResults.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 8, top: 4),
+            child: Text("Folders",
+                style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
+          ),
+          ...folderResults.map((folder) {
+            final breadcrumb = _folderBreadcrumb(folder, allFolders);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              elevation: 0,
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: folder.uiColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-            title: Text(link.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(link.domain ?? link.url,
+                  child: Icon(folder.icon, color: folder.uiColor),
+                ),
+                title: Text(folder.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 12, color: colorScheme.onSurfaceVariant)),
-                if (link.tags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Wrap(
-                      spacing: 4,
-                      children: link.tags
-                          .take(3)
-                          .map((t) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.primaryContainer
-                                      .withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(t,
-                                    style: TextStyle(
-                                        fontSize: 10,
-                                        color: colorScheme.onPrimaryContainer)),
-                              ))
-                          .toList(),
-                    ),
-                  ),
-              ],
-            ),
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (context) => LinkInspectorSheet(link: link),
-              );
-            },
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  breadcrumb,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12, color: colorScheme.onSurfaceVariant),
+                ),
+                trailing: Icon(Icons.chevron_right, color: colorScheme.outline),
+                onTap: () {
+                  context.pushNamed('folder_detail',
+                      pathParameters: {'fid': folder.id}, extra: folder);
+                },
+              ),
+            );
+          }),
+        ],
+
+        // --- LINK RESULTS ---
+        if (linkResults.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 8, top: 4),
+            child: Text("Links",
+                style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
           ),
-        );
-      },
+          ...linkResults.map((link) {
+            final breadcrumb = _linkBreadcrumb(link, allFolders);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              elevation: 0,
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: link.imageUrl != null && link.imageUrl!.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(link.imageUrl!,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(Icons.link,
+                                      color: colorScheme.onPrimaryContainer),
+                                )),
+                      )
+                    : Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(Icons.link,
+                            color: colorScheme.onPrimaryContainer),
+                      ),
+                title: Text(link.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (breadcrumb.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Row(
+                          children: [
+                            Icon(Icons.folder_outlined,
+                                size: 12, color: colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                breadcrumb,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.7)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Text(link.domain ?? link.url,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12, color: colorScheme.onSurfaceVariant)),
+                    if (link.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          children: link.tags
+                              .take(3)
+                              .map((t) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer
+                                          .withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(t,
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: colorScheme
+                                                .onPrimaryContainer)),
+                                  ))
+                              .toList(),
+                        ),
+                      ),
+                  ],
+                ),
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (context) => LinkInspectorSheet(link: link),
+                  );
+                },
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
 }

@@ -35,6 +35,7 @@ class DashboardRepository {
     required String title,
     required int color,
     required int iconCodePoint,
+    String? parentFolderId,
   }) async {
     if (_userId.isEmpty) return;
 
@@ -53,6 +54,7 @@ class DashboardRepository {
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
       deletedAt: null,
+      parentFolderId: parentFolderId,
     );
 
     await docRef.set(folder.toMap());

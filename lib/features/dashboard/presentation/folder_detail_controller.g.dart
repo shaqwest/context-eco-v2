@@ -7,7 +7,7 @@ part of 'folder_detail_controller.dart';
 // **************************************************************************
 
 String _$folderDetailControllerHash() =>
-    r'efeedf4983e202e6a329ce5c86db559e245fa86a';
+    r'703895573b62c6b7e954a4bd399ca84f2460660b';
 
 /// Copied from Dart SDK
 class _SystemHash {
@@ -31,10 +31,10 @@ class _SystemHash {
 }
 
 abstract class _$FolderDetailController
-    extends BuildlessAutoDisposeAsyncNotifier<List<LinkModel>> {
+    extends BuildlessAutoDisposeAsyncNotifier<FolderDetailData> {
   late final String folderId;
 
-  FutureOr<List<LinkModel>> build(
+  FutureOr<FolderDetailData> build(
     String folderId,
   );
 }
@@ -44,7 +44,8 @@ abstract class _$FolderDetailController
 const folderDetailControllerProvider = FolderDetailControllerFamily();
 
 /// See also [FolderDetailController].
-class FolderDetailControllerFamily extends Family<AsyncValue<List<LinkModel>>> {
+class FolderDetailControllerFamily
+    extends Family<AsyncValue<FolderDetailData>> {
   /// See also [FolderDetailController].
   const FolderDetailControllerFamily();
 
@@ -84,7 +85,7 @@ class FolderDetailControllerFamily extends Family<AsyncValue<List<LinkModel>>> {
 /// See also [FolderDetailController].
 class FolderDetailControllerProvider
     extends AutoDisposeAsyncNotifierProviderImpl<FolderDetailController,
-        List<LinkModel>> {
+        FolderDetailData> {
   /// See also [FolderDetailController].
   FolderDetailControllerProvider(
     String folderId,
@@ -115,7 +116,7 @@ class FolderDetailControllerProvider
   final String folderId;
 
   @override
-  FutureOr<List<LinkModel>> runNotifierBuild(
+  FutureOr<FolderDetailData> runNotifierBuild(
     covariant FolderDetailController notifier,
   ) {
     return notifier.build(
@@ -141,7 +142,7 @@ class FolderDetailControllerProvider
 
   @override
   AutoDisposeAsyncNotifierProviderElement<FolderDetailController,
-      List<LinkModel>> createElement() {
+      FolderDetailData> createElement() {
     return _FolderDetailControllerProviderElement(this);
   }
 
@@ -161,14 +162,14 @@ class FolderDetailControllerProvider
 }
 
 mixin FolderDetailControllerRef
-    on AutoDisposeAsyncNotifierProviderRef<List<LinkModel>> {
+    on AutoDisposeAsyncNotifierProviderRef<FolderDetailData> {
   /// The parameter `folderId` of this provider.
   String get folderId;
 }
 
 class _FolderDetailControllerProviderElement
     extends AutoDisposeAsyncNotifierProviderElement<FolderDetailController,
-        List<LinkModel>> with FolderDetailControllerRef {
+        FolderDetailData> with FolderDetailControllerRef {
   _FolderDetailControllerProviderElement(super.provider);
 
   @override
