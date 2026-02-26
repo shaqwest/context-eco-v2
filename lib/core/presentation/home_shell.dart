@@ -64,6 +64,7 @@ class SlidingStatefulShell extends StatefulWidget {
 
 class _SlidingStatefulShellState extends State<SlidingStatefulShell> {
   late final PageController _pageController;
+  bool _isAnimating = false;
 
   @override
   void initState() {
@@ -78,11 +79,14 @@ class _SlidingStatefulShellState extends State<SlidingStatefulShell> {
     if (widget.navigationShell.currentIndex !=
         oldWidget.navigationShell.currentIndex) {
       if (_pageController.hasClients) {
-        _pageController.animateToPage(
-          widget.navigationShell.currentIndex,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
+        _isAnimating = true;
+        _pageController
+            .animateToPage(
+              widget.navigationShell.currentIndex,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+            )
+            .then((_) => _isAnimating = false);
       }
     }
   }
@@ -98,7 +102,9 @@ class _SlidingStatefulShellState extends State<SlidingStatefulShell> {
     return PageView(
       controller: _pageController,
       onPageChanged: (index) {
-        widget.navigationShell.goBranch(index);
+        if (!_isAnimating) {
+          widget.navigationShell.goBranch(index);
+        }
       },
       children: widget.children,
     );

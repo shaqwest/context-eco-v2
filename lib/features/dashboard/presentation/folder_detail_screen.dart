@@ -523,15 +523,9 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                 borderRadius: BorderRadius.circular(8),
                 onTap: i < breadcrumbs.length - 1
                     ? () {
-                        // Navigate to this ancestor folder
-                        Navigator.of(context)
-                            .popUntil((route) => route.isFirst);
-                        // Push each folder in the path
-                        for (int j = 0; j <= i; j++) {
-                          context.pushNamed('folder_detail',
-                              pathParameters: {'fid': breadcrumbs[j].id},
-                              extra: breadcrumbs[j]);
-                        }
+                        // Navigate to ancestor folder
+                        context.goNamed('folder_detail',
+                            pathParameters: {'fid': breadcrumbs[i].id});
                       }
                     : null, // Current folder - no action
                 child: Padding(
@@ -923,9 +917,8 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                   trailing: Icon(Icons.chevron_right,
                                       color: colorScheme.outline),
                                   onTap: () {
-                                    context.pushNamed('folder_detail',
-                                        pathParameters: {'fid': subfolder.id},
-                                        extra: subfolder);
+                                    context.goNamed('folder_detail',
+                                        pathParameters: {'fid': subfolder.id});
                                   },
                                 ),
                               ),

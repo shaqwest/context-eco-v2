@@ -303,11 +303,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           if (_isSelectionMode) {
                                             _toggleSelection(folder.id);
                                           } else {
-                                            context.pushNamed('folder_detail',
+                                            context.goNamed('folder_detail',
                                                 pathParameters: {
                                                   'fid': folder.id
-                                                },
-                                                extra: folder);
+                                                });
                                           }
                                         },
                                       ),
@@ -415,11 +414,7 @@ class _InboxSearchBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(width: 4),
-            IconButton(
-              icon: Icon(Icons.menu, color: colorScheme.onSurfaceVariant),
-              onPressed: onOpenDrawer,
-            ),
+            const SizedBox(width: 16),
             Expanded(
               child: Text(
                 'Search Folders & Links...',

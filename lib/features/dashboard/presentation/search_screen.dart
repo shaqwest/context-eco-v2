@@ -4,7 +4,6 @@ import 'package:context_app_v2/features/dashboard/presentation/dashboard_control
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/search_state.dart';
-import 'package:context_app_v2/features/links/presentation/link_inspector_sheet.dart';
 import 'package:go_router/go_router.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -438,8 +437,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
                 trailing: Icon(Icons.chevron_right, color: colorScheme.outline),
                 onTap: () {
-                  context.pushNamed('folder_detail',
-                      pathParameters: {'fid': folder.id}, extra: folder);
+                  // Clear filters before moving context
+                  ref.read(selectedTagsProvider.notifier).state = {};
+                  ref.read(datePresetProvider.notifier).state =
+                      DatePreset.anyTime;
+                  ref.read(customDateRangeProvider.notifier).state = null;
+
+                  context.goNamed('folder_detail',
+                      pathParameters: {'fid': folder.id});
                 },
               ),
             );
@@ -555,12 +560,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ],
                 ),
                 onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => LinkInspectorSheet(link: link),
-                  );
+                  // Clear filters before moving context
+                  ref.read(selectedTagsProvider.notifier).state = {};
+                  ref.read(datePresetProvider.notifier).state =
+                      DatePreset.anyTime;
+                  ref.read(customDateRangeProvider.notifier).state = null;
+
+                  context.goNamed('folder_detail',
+                      pathParameters: {'fid': link.folderId});
                 },
               ),
             );

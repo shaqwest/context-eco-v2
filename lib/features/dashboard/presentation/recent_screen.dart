@@ -166,10 +166,9 @@ class RecentScreen extends ConsumerWidget {
       ),
       trailing: const Icon(Icons.chevron_right, size: 20),
       onTap: () {
-        context.pushNamed(
+        context.goNamed(
           'folder_detail',
           pathParameters: {'fid': folder.id},
-          extra: folder,
         );
       },
     );
