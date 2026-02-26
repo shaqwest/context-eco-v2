@@ -29,10 +29,14 @@ It ships with a companion **Chrome Extension** that lets you save links straight
 
 | Area | Details |
 |---|---|
-| 🔐 **Authentication** | Google Sign-In via Firebase Auth |
-| 📂 **Folders** | Create, edit, delete, and colour-code folders with custom icons |
+| 🎬 **Onboarding** | 4-page swipable welcome flow with custom-painted animated illustrations, skip button, and page indicators |
+| 🔐 **Authentication** | Google Sign-In via Firebase Auth (more providers coming soon) |
+| 📂 **Folders** | Create, edit, delete, and colour-code folders with custom icons; supports nested subfolders |
+| 📥 **Inbox** | Indestructible root folder that acts as the default receiver for shared links and extension imports |
 | 🔗 **Links** | Save, edit, tag, and organise links with auto-fetched metadata (title, image, domain) |
+| 👆 **Swipe Actions** | Swipe-to-edit and swipe-to-delete on links and folders via `flutter_slidable` |
 | 🔍 **Search** | Full-text search across all links and folders |
+| 🕑 **Recent Activity** | Dedicated tab showing recently added/updated links (excludes soft-deleted items) |
 | 🗑️ **Trash** | Soft-delete with restore — nothing is lost by accident |
 | 📤 **Share Intent** | Share a URL from any app on Android/iOS and it lands in Context |
 | 📦 **Bulk Import** | Select and import multiple URLs at once into your Inbox |
@@ -56,12 +60,12 @@ lib/
 └── features/
     ├── auth/                  # Google Sign-In (Firebase Auth)
     │   ├── data/              # AuthRepository
-    │   └── presentation/      # LoginScreen
+    │   └── presentation/      # LoginScreen (onboarding + sign-in)
     ├── dashboard/             # Main hub
     │   ├── data/              # DashboardRepository (Firestore)
     │   ├── domain/            # FolderModel, LinkModel (Freezed)
     │   └── presentation/      # DashboardScreen, FolderDetailScreen,
-    │                          # SearchScreen, TrashScreen
+    │                          # RecentScreen, SearchScreen, TrashScreen
     ├── links/                 # Link-specific logic
     ├── settings/              # SettingsScreen, PrivacyPolicyScreen
     └── share/                 # BulkImportScreen (share intent)
@@ -82,6 +86,8 @@ The codebase follows **feature-first** organisation with a lightweight **data �
 | `hive` / `hive_flutter` | Local cache (retained for offline support) |
 | `google_fonts` | Typography |
 | `flutter_staggered_animations` | List entrance animations |
+| `flutter_slidable` | Swipe-to-edit / swipe-to-delete actions |
+| `shared_preferences` | Lightweight local key-value storage |
 | `url_launcher` | Open links in external browser |
 | `flutter_colorpicker` | Folder colour selection |
 | `timeago` | Human-readable relative timestamps |
@@ -150,8 +156,9 @@ users/{userId}/
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | `String` | Document ID |
+| `id` | `String` | Document ID (`inbox` for the Inbox folder) |
 | `title` | `String` | Display name |
+| `parentFolderId` | `String?` | Parent folder (null = root level) |
 | `iconCodePoint` | `int` | Material icon code point |
 | `color` | `int` | ARGB colour value |
 | `itemsCount` | `int` | Cached link count |
@@ -191,6 +198,8 @@ Context uses **Material 3** with a seed colour of `#6C63FF`. The app supports th
 - **120 Hz support** — high-resolution touch sampling is enabled (`GestureBinding.resamplingEnabled`)
 - **Portrait lock** — prevents layout reflow on orientation changes
 - **Staggered animations** — play once on initial load, skipped on rebuilds to avoid jank
+- **Responsive layout** — spacing and header sizes scale with screen dimensions for consistent UX across phone form-factors
+- **Sliding tab transitions** — bottom navigation uses `PageView` for smooth swipe transitions between tabs
 
 ---
 
