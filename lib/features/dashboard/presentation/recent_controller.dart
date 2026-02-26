@@ -9,23 +9,19 @@ part 'recent_controller.g.dart';
 @riverpod
 class RecentController extends _$RecentController {
   @override
-  FutureOr<List<dynamic>> build() async {
-    return _fetch();
-  }
-
-  Future<List<dynamic>> _fetch() async {
-    final repo = ref.read(dashboardRepositoryProvider);
-    final items = await repo.getRecentItems(limit: 50);
-    // Safety check: Filter out any items that have a deletedAt timestamp
-    return items.where((item) {
-      if (item is FolderModel) return item.deletedAt == null;
-      if (item is LinkModel) return item.deletedAt == null;
-      return true;
-    }).toList();
+  Stream<List<dynamic>> build() {
+    final repo = ref.watch(dashboardRepositoryProvider);
+    return repo.watchRecentItems(limit: 50).map((items) {
+      // Safety check: Filter out any items that have a deletedAt timestamp
+      return items.where((item) {
+        if (item is FolderModel) return item.deletedAt == null;
+        if (item is LinkModel) return item.deletedAt == null;
+        return true;
+      }).toList();
+    });
   }
 
   Future<void> refresh() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() => _fetch());
+    ref.invalidateSelf();
   }
 }

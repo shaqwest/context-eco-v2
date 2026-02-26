@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -395,7 +396,6 @@ class DashboardRepository {
   Stream<List<dynamic>> watchRecentItems({int limit = 20}) {
     if (_userId.isEmpty) return Stream.value([]);
 
-    // We merge folders and links snapshots
     final foldersStream = _firestore
         .collection('users')
         .doc(_userId)
@@ -414,14 +414,14 @@ class DashboardRepository {
         .limit(limit)
         .snapshots();
 
-    return foldersStream.asyncMap((fSnap) async {
-      final lSnap = await linksStream.first;
-      final folders =
-          fSnap.docs.map((doc) => FolderModel.fromMap(doc.data())).toList();
-      final links =
-          lSnap.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
+    late StreamController<List<dynamic>> controller;
+    StreamSubscription? fSub;
+    StreamSubscription? lSub;
+    List<FolderModel> lastFolders = [];
+    List<LinkModel> lastLinks = [];
 
-      final combined = [...folders, ...links];
+    void emit() {
+      final combined = [...lastFolders, ...lastLinks];
       combined.sort((a, b) {
         final dateA =
             (a is FolderModel) ? a.updatedAt : (a as LinkModel).updatedAt;
@@ -429,7 +429,30 @@ class DashboardRepository {
             (b is FolderModel) ? b.updatedAt : (b as LinkModel).updatedAt;
         return dateB.compareTo(dateA);
       });
-      return combined.take(limit).toList();
-    });
+      if (!controller.isClosed) {
+        controller.add(combined.take(limit).toList());
+      }
+    }
+
+    controller = StreamController<List<dynamic>>(
+      onListen: () {
+        fSub = foldersStream.listen((snap) {
+          lastFolders =
+              snap.docs.map((doc) => FolderModel.fromMap(doc.data())).toList();
+          emit();
+        });
+        lSub = linksStream.listen((snap) {
+          lastLinks =
+              snap.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
+          emit();
+        });
+      },
+      onCancel: () {
+        fSub?.cancel();
+        lSub?.cancel();
+      },
+    );
+
+    return controller.stream;
   }
 }

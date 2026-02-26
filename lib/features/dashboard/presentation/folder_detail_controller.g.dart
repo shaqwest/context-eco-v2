@@ -7,7 +7,7 @@ part of 'folder_detail_controller.dart';
 // **************************************************************************
 
 String _$folderDetailControllerHash() =>
-    r'4379fd1ce7cee29599c65ef6a85c8357e1c81c65';
+    r'd0e928879212f94baf4be0e368f7f68b25de2bc0';
 
 /// Copied from Dart SDK
 class _SystemHash {
