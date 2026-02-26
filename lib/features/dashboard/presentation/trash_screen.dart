@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // CRITICAL: Import Firestore Repo
-import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repository.dart';
+import 'package:context_app_v2/features/dashboard/data/dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';

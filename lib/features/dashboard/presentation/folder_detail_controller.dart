@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 // CRITICAL: Import Firestore Repo
-import 'package:context_app_v2/features/dashboard/data/firestore_dashboard_repository.dart';
+import 'package:context_app_v2/features/dashboard/data/dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
@@ -12,11 +12,13 @@ enum LinkSortOption { newest, oldest, az }
 
 /// Combined state for a folder detail view: links + subfolders.
 class FolderDetailData {
+  final FolderModel? folder;
   final List<LinkModel> links;
   final List<FolderModel> subfolders;
   final List<FolderModel> breadcrumbs;
 
   FolderDetailData({
+    this.folder,
     required this.links,
     required this.subfolders,
     required this.breadcrumbs,
@@ -26,6 +28,7 @@ class FolderDetailData {
 @riverpod
 class FolderDetailController extends _$FolderDetailController {
   late String _folderId;
+  FolderModel? _currentFolder;
   List<LinkModel> _allLinks = [];
   List<FolderModel> _allSubfolders = [];
   List<FolderModel> _breadcrumbs = [];
@@ -35,6 +38,7 @@ class FolderDetailController extends _$FolderDetailController {
     _folderId = folderId;
     await _fetchAll(folderId);
     return FolderDetailData(
+      folder: _currentFolder,
       links: _allLinks,
       subfolders: _allSubfolders,
       breadcrumbs: _breadcrumbs,
@@ -43,6 +47,14 @@ class FolderDetailController extends _$FolderDetailController {
 
   Future<void> _fetchAll(String folderId) async {
     final repository = ref.watch(dashboardRepositoryProvider);
+
+    // Fetch current folder metadata
+    final allFolders = await repository.getFolders();
+    _currentFolder = allFolders.cast<FolderModel?>().firstWhere(
+          (f) => f?.id == folderId,
+          orElse: () => null,
+        );
+
     _allLinks = await repository.getLinks(folderId);
     _allLinks.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     _allSubfolders = await repository.getSubfolders(folderId);
@@ -59,25 +71,34 @@ class FolderDetailController extends _$FolderDetailController {
     return folders.where((f) => f.id != _folderId).toList();
   }
 
-  void search(String query) {
+  Future<void> search(String query) async {
     if (query.isEmpty) {
       state = AsyncValue.data(FolderDetailData(
+        folder: _currentFolder,
         links: _allLinks,
         subfolders: _allSubfolders,
         breadcrumbs: _breadcrumbs,
       ));
     } else {
       final q = query.toLowerCase();
-      final filteredLinks = _allLinks
+
+      // For recursive search, we fetch ALL descendants
+      final repository = ref.read(dashboardRepositoryProvider);
+      final recursiveLinks = await repository.getAllLinksRecursive(_folderId);
+
+      final filteredLinks = recursiveLinks
           .where((l) =>
               l.title.toLowerCase().contains(q) ||
               l.url.toLowerCase().contains(q) ||
               l.tags.any((tag) => tag.toLowerCase().contains(q)))
           .toList();
+
       final filteredFolders = _allSubfolders
           .where((f) => f.title.toLowerCase().contains(q))
           .toList();
+
       state = AsyncValue.data(FolderDetailData(
+        folder: _currentFolder,
         links: filteredLinks,
         subfolders: filteredFolders,
         breadcrumbs: _breadcrumbs,
@@ -102,6 +123,7 @@ class FolderDetailController extends _$FolderDetailController {
         break;
     }
     state = AsyncValue.data(FolderDetailData(
+      folder: _currentFolder,
       links: sorted,
       subfolders: currentData.subfolders,
       breadcrumbs: currentData.breadcrumbs,
@@ -244,6 +266,7 @@ class FolderDetailController extends _$FolderDetailController {
   Future<void> _refresh() async {
     await _fetchAll(_folderId);
     state = AsyncValue.data(FolderDetailData(
+      folder: _currentFolder,
       links: _allLinks,
       subfolders: _allSubfolders,
       breadcrumbs: _breadcrumbs,

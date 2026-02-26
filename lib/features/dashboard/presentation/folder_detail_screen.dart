@@ -566,7 +566,10 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
         ref.watch(folderDetailControllerProvider(widget.folderId));
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final primaryColor = widget.folder?.uiColor ?? colorScheme.primary;
+
+    // Prioritize folder from state (async), fallback to widget.folder (initial)
+    final effectiveFolder = detailState.value?.folder ?? widget.folder;
+    final primaryColor = effectiveFolder?.uiColor ?? colorScheme.primary;
 
     return PopScope(
       canPop: !_isSearching && !_isSelectionMode,
@@ -744,7 +747,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 14),
                           child: Text(
-                            widget.folder?.title ?? 'Folder',
+                            effectiveFolder?.title ?? 'Folder',
                             style: TextStyle(
                                 color: colorScheme.onSurface,
                                 fontWeight: FontWeight.bold,
@@ -945,9 +948,43 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                         final index = entry.key;
                         final link = entry.value;
                         final isSelected = _selectedIds.contains(link.id);
-                        return _buildLinkTile(context, ref, link, isSelected,
-                            primaryColor: primaryColor,
-                            isLast: index == links.length - 1);
+                        return LinkItem(
+                          link: link,
+                          isSelected: isSelected,
+                          isSelectionMode: _isSelectionMode,
+                          primaryColor: primaryColor,
+                          isLast: index == links.length - 1,
+                          onTap: () {
+                            if (_isSelectionMode) {
+                              _toggleSelection(link.id);
+                            } else {
+                              _launchURL(context, link.url);
+                            }
+                          },
+                          onLongPress: () => _showLinkOptions(
+                              context, ref, link, primaryColor),
+                          onEdit: (l) {
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              showDragHandle: true,
+                              backgroundColor: theme.colorScheme.surface,
+                              builder: (_) => _AddLinkSheet(
+                                folderId: widget.folderId,
+                                primaryColor: primaryColor,
+                                existingLink: l,
+                              ),
+                            );
+                          },
+                          onDelete: (l) {
+                            ref
+                                .read(folderDetailControllerProvider(
+                                        widget.folderId)
+                                    .notifier)
+                                .deleteLink(l.id);
+                            _showPremiumSnackBar(context, "Link deleted");
+                          },
+                        );
                       }),
                     ],
 
@@ -962,163 +999,151 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     );
   }
 
-  /// Builds the ListTile + optional bottom Divider for a single link row.
-  Widget _buildLinkTile(
-    BuildContext context,
-    WidgetRef ref,
-    dynamic link,
-    bool isSelected, {
-    required Color primaryColor,
-    required bool isLast,
-  }) {
+  Future<void> _launchURL(BuildContext context, String urlString) async {
+    String finalUrl = urlString.trim();
+    if (!finalUrl.startsWith('http')) finalUrl = 'https://$finalUrl';
+    final uri = Uri.tryParse(finalUrl);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (context.mounted) _showPremiumSnackBar(context, "Invalid URL");
+    }
+  }
+}
+
+class LinkItem extends ConsumerWidget {
+  final LinkModel link;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget? trailing;
+  final bool isSelected;
+  final bool isSelectionMode;
+  final Color? primaryColor;
+  final bool isLast;
+  final Function(LinkModel)? onEdit;
+  final Function(LinkModel)? onDelete;
+
+  const LinkItem({
+    super.key,
+    required this.link,
+    required this.onTap,
+    this.onLongPress,
+    this.trailing,
+    this.isSelected = false,
+    this.isSelectionMode = false,
+    this.primaryColor,
+    this.isLast = false,
+    this.onEdit,
+    this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    return Column(
+    final effectivePrimaryColor = primaryColor ?? colorScheme.primary;
+
+    Widget content = Column(
       children: [
-        Slidable(
-          enabled: !_isSelectionMode,
-          key: ValueKey(link.id),
-          endActionPane: ActionPane(
-            motion: const ScrollMotion(),
-            extentRatio: 0.45,
-            children: [
-              SlidableAction(
-                onPressed: (_) {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    backgroundColor: theme.colorScheme.surface,
-                    builder: (_) => _AddLinkSheet(
-                      folderId: widget.folderId,
-                      primaryColor: primaryColor,
-                      existingLink: link,
+        ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          tileColor: isSelected
+              ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+              : null,
+          leading: (link.imageUrl != null && link.imageUrl!.isNotEmpty)
+              ? Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    image: DecorationImage(
+                      image: NetworkImage(link.imageUrl!),
+                      fit: BoxFit.cover,
                     ),
-                  );
-                },
-                backgroundColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                icon: Icons.edit_outlined,
-                label: 'Edit',
-              ),
-              SlidableAction(
-                onPressed: (_) {
-                  ref
-                      .read(folderDetailControllerProvider(widget.folderId)
-                          .notifier)
-                      .deleteLink(link.id);
-                  _showPremiumSnackBar(context, "Link deleted");
-                },
-                backgroundColor: colorScheme.error,
-                foregroundColor: colorScheme.onError,
-                icon: Icons.delete_outline,
-                label: 'Delete',
-              ),
-            ],
+                  ),
+                )
+              : (isSelected
+                  ? Icon(Icons.check_circle, color: effectivePrimaryColor)
+                  : Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.link,
+                          color: effectivePrimaryColor, size: 24),
+                    )),
+          title: Text(
+            link.title,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            tileColor: isSelected
-                ? colorScheme.primaryContainer.withValues(alpha: 0.5)
-                : null,
-            leading: (link.imageUrl != null && link.imageUrl!.isNotEmpty)
-                ? Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      image: DecorationImage(
-                        image: NetworkImage(link.imageUrl!),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  )
-                : (isSelected
-                    ? Icon(Icons.check_circle, color: primaryColor)
-                    : Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(Icons.link, color: primaryColor, size: 24),
-                      )),
-            title: Text(
-              link.title,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        link.domain ?? link.url,
-                        style:
-                            TextStyle(color: colorScheme.outline, fontSize: 13),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      timeago.format(link.createdAt, allowFromNow: true),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      link.domain ?? link.url,
                       style:
-                          TextStyle(color: colorScheme.outline, fontSize: 11),
+                          TextStyle(color: colorScheme.outline, fontSize: 13),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-                if (link.tags != null && link.tags.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: (link.tags as List)
-                        .map((tag) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: primaryColor.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: primaryColor.withValues(alpha: 0.2),
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: Text(
-                                '#$tag',
-                                style: TextStyle(
-                                  color: primaryColor,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ))
-                        .toList(),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    timeago.format(link.createdAt, allowFromNow: true),
+                    style: TextStyle(color: colorScheme.outline, fontSize: 11),
                   ),
                 ],
+              ),
+              if (link.tags.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: link.tags
+                      .map((tag) => Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color:
+                                  effectivePrimaryColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: effectivePrimaryColor.withValues(
+                                    alpha: 0.2),
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Text(
+                              '#$tag',
+                              style: TextStyle(
+                                color: effectivePrimaryColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ))
+                      .toList(),
+                ),
               ],
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.more_vert, size: 20),
-              onPressed: () =>
-                  _showLinkOptions(context, ref, link, primaryColor),
-            ),
-            onTap: () {
-              if (_isSelectionMode) {
-                _toggleSelection(link.id);
-              } else {
-                _launchURL(context, link.url);
-              }
-            },
-            onLongPress: () =>
-                _showLinkOptions(context, ref, link, primaryColor),
+            ],
           ),
+          trailing: trailing ??
+              (onEdit != null || onDelete != null
+                  ? IconButton(
+                      icon: const Icon(Icons.more_vert, size: 20),
+                      onPressed: onLongPress,
+                    )
+                  : const Icon(Icons.chevron_right, size: 20)),
+          onTap: onTap,
+          onLongPress: onLongPress,
         ),
         if (!isLast)
           Divider(
@@ -1129,17 +1154,37 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
           ),
       ],
     );
-  }
 
-  Future<void> _launchURL(BuildContext context, String urlString) async {
-    String finalUrl = urlString.trim();
-    if (!finalUrl.startsWith('http')) finalUrl = 'https://$finalUrl';
-    final uri = Uri.tryParse(finalUrl);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (context.mounted) _showPremiumSnackBar(context, "Invalid URL");
+    if (!isSelectionMode && (onEdit != null || onDelete != null)) {
+      return Slidable(
+        key: ValueKey(link.id),
+        endActionPane: ActionPane(
+          motion: const ScrollMotion(),
+          extentRatio: 0.45,
+          children: [
+            if (onEdit != null)
+              SlidableAction(
+                onPressed: (_) => onEdit!(link),
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                icon: Icons.edit_outlined,
+                label: 'Edit',
+              ),
+            if (onDelete != null)
+              SlidableAction(
+                onPressed: (_) => onDelete!(link),
+                backgroundColor: colorScheme.error,
+                foregroundColor: colorScheme.onError,
+                icon: Icons.delete_outline,
+                label: 'Delete',
+              ),
+          ],
+        ),
+        child: content,
+      );
     }
+
+    return content;
   }
 }
 

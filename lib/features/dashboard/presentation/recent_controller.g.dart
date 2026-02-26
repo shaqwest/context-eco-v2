@@ -1,28 +1,26 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'firestore_dashboard_repository.dart';
+part of 'recent_controller.dart';
 
 // **************************************************************************
 // RiverpodGenerator
 // **************************************************************************
 
-String _$dashboardRepositoryHash() =>
-    r'4b5146d3f2363e4c2c6cfe71051af79fc2b91293';
+String _$recentControllerHash() => r'8970f5ee2898765ce391a3623b32d13a21a016e8';
 
-/// See also [dashboardRepository].
-@ProviderFor(dashboardRepository)
-final dashboardRepositoryProvider =
-    AutoDisposeProvider<FirestoreDashboardRepository>.internal(
-  dashboardRepository,
-  name: r'dashboardRepositoryProvider',
+/// See also [RecentController].
+@ProviderFor(RecentController)
+final recentControllerProvider =
+    AutoDisposeAsyncNotifierProvider<RecentController, List<dynamic>>.internal(
+  RecentController.new,
+  name: r'recentControllerProvider',
   debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
       ? null
-      : _$dashboardRepositoryHash,
+      : _$recentControllerHash,
   dependencies: null,
   allTransitiveDependencies: null,
 );
 
-typedef DashboardRepositoryRef
-    = AutoDisposeProviderRef<FirestoreDashboardRepository>;
+typedef _$RecentController = AutoDisposeAsyncNotifier<List<dynamic>>;
 // ignore_for_file: type=lint
 // ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member

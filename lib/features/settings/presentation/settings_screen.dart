@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:context_app_v2/features/auth/data/auth_repository.dart';
+import 'package:context_app_v2/features/dashboard/presentation/trash_screen.dart';
 
 // --- THEME STATE ---
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
@@ -131,7 +132,32 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: 28),
 
-          // ── 2. APPEARANCE ─────────────────────────────────────────────
+          // ── 2. DATA ───────────────────────────────────────────────────
+          _SectionLabel(label: 'Account & Data', theme: theme),
+          const SizedBox(height: 10),
+          _SettingsCard(
+            colorScheme: colorScheme,
+            children: [
+              _SettingsTile(
+                colorScheme: colorScheme,
+                theme: theme,
+                icon: Icons.delete_outline_rounded,
+                iconColor: colorScheme.error,
+                title: 'Trash Bin',
+                trailing: Icon(Icons.chevron_right,
+                    color: colorScheme.outline, size: 20),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TrashScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
+
+          // ── 3. APPEARANCE ─────────────────────────────────────────────
           _SectionLabel(label: 'Appearance', theme: theme),
           const SizedBox(height: 10),
           _SettingsCard(

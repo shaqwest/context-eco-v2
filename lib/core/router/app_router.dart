@@ -7,63 +7,117 @@ import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/dashboard/presentation/folder_detail_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/data/auth_repository.dart';
-import 'package:context_app_v2/features/settings/presentation/settings_screen.dart'; // Import
+import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/dashboard/presentation/recent_screen.dart';
+import '../presentation/home_shell.dart';
+import '../../features/share/presentation/bulk_import_screen.dart';
+import '../../features/dashboard/presentation/search_screen.dart';
+import '../../features/settings/presentation/privacy_policy_screen.dart';
 
 part 'app_router.g.dart';
 
 @riverpod
 GoRouter goRouter(Ref ref) {
-  // 1. Watch the auth state. If it changes, the router rebuilds.
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/dashboard',
     debugLogDiagnostics: true,
-
-    // 2. Pass the auth state value to the redirect function
     redirect: (context, state) {
       final isLoggedIn = authState.valueOrNull != null;
       final isLoggingIn = state.uri.toString() == '/login';
 
-      if (!isLoggedIn && !isLoggingIn) {
-        // Redirect to login if not logged in
-        return '/login';
-      }
+      if (!isLoggedIn && !isLoggingIn) return '/login';
+      if (isLoggedIn && isLoggingIn) return '/dashboard';
+      if (isLoggedIn && state.uri.toString() == '/') return '/dashboard';
 
-      if (isLoggedIn && isLoggingIn) {
-        // Redirect to dashboard if already logged in but trying to go to login
-        return '/';
-      }
-
-      return null; // No redirect needed
+      return null;
     },
-
     routes: [
-      GoRoute(
-        path: '/settings',
-        name: 'settings',
-        builder: (context, state) => const SettingsScreen(),
-      ),
       GoRoute(
         path: '/login',
         name: 'login',
         builder: (context, state) => const LoginScreen(),
       ),
-      GoRoute(
-        path: '/',
-        name: 'dashboard',
-        builder: (context, state) => const DashboardScreen(),
-        routes: [
-          GoRoute(
-            path: 'folder/:fid',
-            name: 'folder_detail',
-            builder: (context, state) {
-              final folderId = state.pathParameters['fid']!;
-              final folder = state.extra as FolderModel?;
-              return FolderDetailScreen(folderId: folderId, folder: folder);
-            },
+      StatefulShellRoute(
+        builder: (context, state, navigationShell) {
+          return HomeShell(navigationShell: navigationShell);
+        },
+        navigatorContainerBuilder: (context, navigationShell, children) {
+          return SlidingStatefulShell(
+            navigationShell: navigationShell,
+            children: children,
+          );
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/dashboard',
+                name: 'dashboard',
+                builder: (context, state) => const DashboardScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'folder/:fid',
+                    name: 'folder_detail',
+                    builder: (context, state) {
+                      final folderId = state.pathParameters['fid']!;
+                      final folder = state.extra as FolderModel?;
+                      return FolderDetailScreen(
+                          folderId: folderId, folder: folder);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/recent',
+                name: 'recent',
+                builder: (context, state) => const RecentScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                name: 'settings',
+                builder: (context, state) => const SettingsScreen(),
+              ),
+            ],
           ),
         ],
+      ),
+      // --- ADDITIONAL TOP-LEVEL ROUTES (Non-shell) ---
+      GoRoute(
+        path: '/search',
+        name: 'search',
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/bulk_import',
+        name: 'bulk_import',
+        builder: (context, state) {
+          final urls = state.extra as List<String>;
+          return BulkImportScreen(urls: urls);
+        },
+      ),
+      GoRoute(
+        path: '/privacy_policy',
+        name: 'privacy_policy',
+        builder: (context, state) => const PrivacyPolicyScreen(),
+      ),
+      // --- REDIRECTS ---
+      GoRoute(
+        path: '/add_link',
+        name: 'add_link_screen',
+        redirect: (context, state) {
+          final url = state.extra as String;
+          return '/dashboard/folder/inbox?importUrl=${Uri.encodeComponent(url)}';
+        },
       ),
     ],
   );
