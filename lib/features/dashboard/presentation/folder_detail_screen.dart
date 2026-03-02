@@ -238,7 +238,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen>
                         ?.copyWith(color: colorScheme.onSurfaceVariant)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  context.goNamed('note_editor', pathParameters: {
+                  context.pushNamed('note_editor', pathParameters: {
                     'fid': widget.folderId,
                     'noteId': 'new',
                   }, extra: {
@@ -1411,8 +1411,17 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      color: backgroundColor,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: Border(
+          bottom: BorderSide(
+            color: colorScheme.outline.withValues(alpha: 0.08),
+            width: 0.5,
+          ),
+        ),
+      ),
       child: tabBar,
     );
   }
