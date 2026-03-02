@@ -189,7 +189,8 @@ class RecentScreen extends ConsumerWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: priority.color.withValues(alpha: 0.15),
+          color:
+              priority.resolveColor(theme.brightness).withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(Icons.note_rounded, color: colorScheme.primary, size: 20),
@@ -205,7 +206,9 @@ class RecentScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
             decoration: BoxDecoration(
-              color: priority.color.withValues(alpha: 0.15),
+              color: priority
+                  .resolveColor(theme.brightness)
+                  .withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
@@ -213,7 +216,7 @@ class RecentScreen extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                color: priority.color,
+                color: priority.resolveColor(theme.brightness),
               ),
             ),
           ),

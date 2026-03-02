@@ -6,24 +6,44 @@ part 'note_model.freezed.dart';
 /// Priority levels modeled after Jira.
 /// Stored as int (0–4) in Firestore.
 enum NotePriority {
-  blocker(0, 'Blocker', 'P0', Colors.red),
-  high(1, 'High', 'P1', Colors.orange),
-  major(2, 'Major', 'P2', Colors.amber),
-  minor(3, 'Minor', 'P3', Colors.blue),
-  trivial(4, 'Trivial', 'P4', Colors.grey);
+  blocker(0, 'Blocker', 'P0'),
+  high(1, 'High', 'P1'),
+  major(2, 'Major', 'P2'),
+  minor(3, 'Minor', 'P3'),
+  trivial(4, 'Trivial', 'P4');
 
   final int value;
   final String label;
   final String code;
-  final Color color;
 
-  const NotePriority(this.value, this.label, this.code, this.color);
+  const NotePriority(this.value, this.label, this.code);
 
   static NotePriority fromValue(int v) => NotePriority.values
       .firstWhere((e) => e.value == v, orElse: () => NotePriority.trivial);
 
   /// Display string, e.g. "P1 — High"
   String get displayLabel => '$code — $label';
+
+  /// Fallback color (dark-mode style). Prefer [resolveColor] for theme-aware usage.
+  Color get color => resolveColor(Brightness.dark);
+
+  /// Returns a readable color for the given brightness.
+  /// Dark mode → lighter/vibrant tones; Light mode → darker/saturated tones.
+  Color resolveColor(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    switch (this) {
+      case NotePriority.blocker:
+        return isDark ? const Color(0xFFFF6B6B) : const Color(0xFFC62828);
+      case NotePriority.high:
+        return isDark ? const Color(0xFFFFB74D) : const Color(0xFFE65100);
+      case NotePriority.major:
+        return isDark ? const Color(0xFFFFD54F) : const Color(0xFFF9A825);
+      case NotePriority.minor:
+        return isDark ? const Color(0xFF64B5F6) : const Color(0xFF1565C0);
+      case NotePriority.trivial:
+        return isDark ? const Color(0xFF90A4AE) : const Color(0xFF546E7A);
+    }
+  }
 }
 
 @freezed

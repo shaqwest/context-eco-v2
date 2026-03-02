@@ -303,7 +303,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                           if (_isSelectionMode) {
                                             _toggleSelection(folder.id);
                                           } else {
-                                            context.goNamed('folder_detail',
+                                            context.pushNamed('folder_detail',
                                                 pathParameters: {
                                                   'fid': folder.id
                                                 },

@@ -262,6 +262,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Widget _buildReadMode(
       ThemeData theme, ColorScheme colorScheme, NotePriority currentPriority) {
     final note = widget.existingNote;
+    final pColor = currentPriority.resolveColor(theme.brightness);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
@@ -306,7 +307,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: currentPriority.color.withValues(alpha: 0.15),
+                      color: pColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -314,7 +315,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: currentPriority.color,
+                        color: pColor,
                       ),
                     ),
                   ),
@@ -501,6 +502,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               itemBuilder: (context, index) {
                 final p = NotePriority.values[index];
                 final isSelected = p.value == _priority;
+                final pColor = p.resolveColor(theme.brightness);
                 return GestureDetector(
                   onTap: () => _setPriority(p.value),
                   child: AnimatedContainer(
@@ -509,13 +511,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? p.color.withValues(alpha: 0.2)
+                          ? pColor.withValues(alpha: 0.2)
                           : colorScheme.surfaceContainerHighest
                               .withValues(alpha: 0.5),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSelected
-                            ? p.color.withValues(alpha: 0.5)
+                            ? pColor.withValues(alpha: 0.5)
                             : colorScheme.outline.withValues(alpha: 0.15),
                         width: isSelected ? 1.5 : 1,
                       ),
@@ -526,7 +528,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                         Icon(Icons.flag_rounded,
                             size: 14,
                             color: isSelected
-                                ? p.color
+                                ? pColor
                                 : colorScheme.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Text(
@@ -536,7 +538,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                             fontWeight:
                                 isSelected ? FontWeight.bold : FontWeight.w500,
                             color: isSelected
-                                ? p.color
+                                ? pColor
                                 : colorScheme.onSurfaceVariant,
                           ),
                         ),

@@ -27,7 +27,8 @@ class FolderDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<FolderDetailScreen> createState() => _FolderDetailScreenState();
 }
 
-class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
+class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen>
+    with TickerProviderStateMixin {
   // Search State
   bool _isSearching = false;
   final _searchController = TextEditingController();
@@ -39,15 +40,32 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
   final Set<String> _selectedIds = {};
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
 
+  // Tab State
+  late TabController _tabController;
+  int _currentTabIndex = 0;
+
   // Animation guard – staggered animation runs once on first load only.
   bool _hasAnimated = false;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        setState(() => _currentTabIndex = _tabController.index);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_hasAnimated) setState(() => _hasAnimated = true);
     });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _tabController.dispose();
+    super.dispose();
   }
 
   // --- ACTIONS ---
@@ -642,10 +660,22 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                 backgroundColor: primaryColor,
                 foregroundColor: colorScheme.onPrimary,
                 child: const Icon(Icons.add),
-                onPressed: () => _showAddMenu(context, primaryColor),
+                onPressed: () {
+                  if (_currentTabIndex == 0) {
+                    _showAddMenu(context, primaryColor);
+                  } else {
+                    // On Notes tab, directly open note editor
+                    context.pushNamed('note_editor', pathParameters: {
+                      'fid': widget.folderId,
+                      'noteId': 'new',
+                    }, extra: {
+                      'folderName': title,
+                    });
+                  }
+                },
               ),
-        body: CustomScrollView(
-          slivers: [
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
               expandedHeight: _isSearching
                   ? null
@@ -761,7 +791,9 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                             ),
                             textAlignVertical: TextAlignVertical.center,
                             decoration: InputDecoration(
-                              hintText: "Search links & folders...",
+                              hintText: _currentTabIndex == 0
+                                  ? "Search links & folders..."
+                                  : "Search notes...",
                               hintStyle: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurface
                                     .withValues(alpha: 0.4),
@@ -846,400 +878,506 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
               orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
             ),
 
-            // --- CONTENT ---
-            detailState.when(
-              loading: () => const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator())),
-              error: (err, stack) => SliverFillRemaining(
-                  child: Center(child: Text('Error: $err'))),
-              data: (data) {
-                final links = data.links;
-                final notes = data.notes;
-                final subfolders = data.subfolders;
+            // --- TAB BAR ---
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TabBarDelegate(
+                tabBar: TabBar(
+                  controller: _tabController,
+                  indicatorColor: primaryColor,
+                  labelColor: primaryColor,
+                  unselectedLabelColor: colorScheme.onSurfaceVariant,
+                  indicatorWeight: 3,
+                  labelStyle: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 14),
+                  unselectedLabelStyle: const TextStyle(
+                      fontWeight: FontWeight.w500, fontSize: 14),
+                  tabs: const [
+                    Tab(text: 'Folders'),
+                    Tab(text: 'Notes'),
+                  ],
+                ),
+                backgroundColor: theme.scaffoldBackgroundColor,
+              ),
+            ),
+          ],
+          body: detailState.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => Center(child: Text('Error: \$err')),
+            data: (data) {
+              return TabBarView(
+                controller: _tabController,
+                children: [
+                  // ═════════ TAB 1: FOLDERS + LINKS ═════════
+                  _buildFoldersTab(data, theme, colorScheme, primaryColor),
+                  // ═════════ TAB 2: NOTES CARD GRID ═════════
+                  _buildNotesTab(data, theme, colorScheme, primaryColor),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
-                if (links.isEmpty && notes.isEmpty && subfolders.isEmpty) {
-                  return SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerHighest,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.link_off_rounded,
-                                size: 64,
-                                color:
-                                    colorScheme.outline.withValues(alpha: 0.4)),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Nothing here yet',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: colorScheme.outline,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Tap the + button to add a folder, link, or note',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.outline.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
+  /// Tab 1 content: subfolders + links list
+  Widget _buildFoldersTab(dynamic data, ThemeData theme,
+      ColorScheme colorScheme, Color primaryColor) {
+    final links = data.links as List<LinkModel>;
+    final subfolders = data.subfolders as List<FolderModel>;
 
-                return SliverList(
-                  delegate: SliverChildListDelegate([
-                    // --- SUBFOLDERS SECTION ---
-                    if (subfolders.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
-                        child: Text("Folders",
-                            style: theme.textTheme.titleSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5)),
-                      ),
-                      ...subfolders.map((subfolder) => Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 3),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.4),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Slidable(
-                                key: ValueKey('folder_${subfolder.id}'),
-                                endActionPane: ActionPane(
-                                  motion: const ScrollMotion(),
-                                  extentRatio: 0.2,
-                                  children: [
-                                    SlidableAction(
-                                      onPressed: (_) {
-                                        ref
-                                            .read(
-                                                folderDetailControllerProvider(
-                                                        widget.folderId)
-                                                    .notifier)
-                                            .deleteFolder(subfolder.id);
-                                        _showPremiumSnackBar(
-                                            context, "Folder deleted");
-                                      },
-                                      backgroundColor: colorScheme.error,
-                                      foregroundColor: colorScheme.onError,
-                                      icon: Icons.delete_outline,
-                                    ),
-                                  ],
-                                ),
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 4),
-                                  leading: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: Color(subfolder.color)
-                                          .withValues(alpha: 0.2),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(subfolder.icon,
-                                        color: Color(subfolder.color),
-                                        size: 20),
-                                  ),
-                                  title: Text(
-                                    subfolder.title,
-                                    style:
-                                        theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    'Folder',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                        color: colorScheme.onSurfaceVariant),
-                                  ),
-                                  trailing: Icon(Icons.chevron_right,
-                                      color: colorScheme.outline),
-                                  onTap: () {
-                                    context.goNamed('folder_detail',
-                                        pathParameters: {
-                                          'fid': subfolder.id
-                                        },
-                                        extra: {
-                                          'title': subfolder.title,
-                                          'color': subfolder.color,
-                                        });
-                                  },
-                                ),
-                              ),
-                            ),
-                          )),
-                      const SizedBox(height: 8),
-                    ],
+    if (links.isEmpty && subfolders.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.folder_open_rounded,
+                  size: 64, color: colorScheme.outline.withValues(alpha: 0.4)),
+            ),
+            const SizedBox(height: 24),
+            Text('No folders or links',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.outline,
+                  fontWeight: FontWeight.bold,
+                )),
+            const SizedBox(height: 8),
+            Text('Tap the + button to add items',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.outline.withValues(alpha: 0.6),
+                )),
+          ],
+        ),
+      );
+    }
 
-                    // --- LINKS SECTION ---
-                    if (links.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
-                        child: Text("Links",
-                            style: theme.textTheme.titleSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5)),
-                      ),
-                      ...links.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final link = entry.value;
-                        final isSelected = _selectedIds.contains(link.id);
-                        return LinkItem(
-                          link: link,
-                          isSelected: isSelected,
-                          isSelectionMode: _isSelectionMode,
-                          primaryColor: primaryColor,
-                          isLast: index == links.length - 1,
-                          onTap: () {
-                            if (_isSelectionMode) {
-                              _toggleSelection(link.id);
-                            } else {
-                              _launchURL(context, link.url);
-                            }
-                          },
-                          onLongPress: () => _showLinkOptions(
-                              context, ref, link, primaryColor),
-                          onEdit: (l) {
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              showDragHandle: true,
-                              backgroundColor: theme.colorScheme.surface,
-                              builder: (_) => _AddLinkSheet(
-                                folderId: widget.folderId,
-                                primaryColor: primaryColor,
-                                existingLink: l,
-                              ),
-                            );
-                          },
-                          onDelete: (l) {
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        // --- SUBFOLDERS SECTION ---
+        if (subfolders.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 4),
+            child: Text("Folders",
+                style: theme.textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5)),
+          ),
+          ...subfolders.map((subfolder) => Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Slidable(
+                    key: ValueKey('folder_\${subfolder.id}'),
+                    endActionPane: ActionPane(
+                      motion: const ScrollMotion(),
+                      extentRatio: 0.2,
+                      children: [
+                        SlidableAction(
+                          onPressed: (_) {
                             ref
                                 .read(folderDetailControllerProvider(
                                         widget.folderId)
                                     .notifier)
-                                .deleteLink(l.id);
-                            _showPremiumSnackBar(context, "Link deleted");
+                                .deleteFolder(subfolder.id);
+                            _showPremiumSnackBar(context, "Folder deleted");
                           },
-                        );
-                      }),
-                    ],
-
-                    // --- NOTES SECTION ---
-                    if (notes.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
-                        child: Text("Notes",
-                            style: theme.textTheme.titleSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.5)),
+                          backgroundColor: colorScheme.error,
+                          foregroundColor: colorScheme.onError,
+                          icon: Icons.delete_outline,
+                        ),
+                      ],
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 4),
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Color(subfolder.color).withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(subfolder.icon,
+                            color: Color(subfolder.color), size: 20),
                       ),
-                      ...notes.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final note = entry.value;
-                        final priority = NotePriority.fromValue(note.priority);
-                        return Slidable(
-                          key: ValueKey('note_${note.id}'),
-                          endActionPane: ActionPane(
-                            motion: const ScrollMotion(),
-                            extentRatio: 0.35,
-                            children: [
-                              SlidableAction(
-                                onPressed: (_) {
-                                  context
-                                      .goNamed('note_editor', pathParameters: {
-                                    'fid': widget.folderId,
-                                    'noteId': note.id,
-                                  }, extra: {
-                                    'note': note,
-                                    'folderName': widget.folder?.title ??
-                                        widget.initialMetadata?['title']
-                                            as String? ??
-                                        'Folder',
-                                  });
-                                },
-                                backgroundColor: colorScheme.primary,
-                                foregroundColor: colorScheme.onPrimary,
-                                icon: Icons.edit_outlined,
-                              ),
-                              SlidableAction(
-                                onPressed: (_) {
-                                  ref
-                                      .read(folderDetailControllerProvider(
-                                              widget.folderId)
-                                          .notifier)
-                                      .deleteNote(note.id);
-                                  _showPremiumSnackBar(context, "Note deleted");
-                                },
-                                backgroundColor: colorScheme.error,
-                                foregroundColor: colorScheme.onError,
-                                icon: Icons.delete_outline,
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 4),
-                                leading: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        priority.color.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(Icons.note_rounded,
-                                      color: primaryColor, size: 24),
-                                ),
-                                title: Text(
-                                  note.title,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 15),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: priority.color
-                                                .withValues(alpha: 0.15),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            priority.code,
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
-                                              color: priority.color,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            note.content.isEmpty
-                                                ? 'Empty note'
-                                                : note.content,
-                                            style: TextStyle(
-                                                color: colorScheme.outline,
-                                                fontSize: 13),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          timeago.format(note.updatedAt,
-                                              allowFromNow: true),
-                                          style: TextStyle(
-                                              color: colorScheme.outline,
-                                              fontSize: 11),
-                                        ),
-                                      ],
-                                    ),
-                                    if (note.tags.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 4,
-                                        runSpacing: 4,
-                                        children: note.tags
-                                            .map((tag) => Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: primaryColor
-                                                        .withValues(alpha: 0.1),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                    border: Border.all(
-                                                      color: primaryColor
-                                                          .withValues(
-                                                              alpha: 0.2),
-                                                      width: 0.5,
-                                                    ),
-                                                  ),
-                                                  child: Text(
-                                                    '#$tag',
-                                                    style: TextStyle(
-                                                      color: primaryColor,
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ))
-                                            .toList(),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                trailing:
-                                    const Icon(Icons.chevron_right, size: 20),
-                                onTap: () {
-                                  context
-                                      .goNamed('note_editor', pathParameters: {
-                                    'fid': widget.folderId,
-                                    'noteId': note.id,
-                                  }, extra: {
-                                    'note': note,
-                                    'folderName': widget.folder?.title ??
-                                        widget.initialMetadata?['title']
-                                            as String? ??
-                                        'Folder',
-                                  });
-                                },
-                              ),
-                              if (index < notes.length - 1)
-                                Divider(
-                                  height: 1,
-                                  indent: 76,
-                                  endIndent: 20,
-                                  color: colorScheme.outline
-                                      .withValues(alpha: 0.1),
-                                ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
+                      title: Text(
+                        subfolder.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        'Folder',
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                      ),
+                      trailing:
+                          Icon(Icons.chevron_right, color: colorScheme.outline),
+                      onTap: () {
+                        context.pushNamed('folder_detail', pathParameters: {
+                          'fid': subfolder.id
+                        }, extra: {
+                          'title': subfolder.title,
+                          'color': subfolder.color,
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              )),
+          const SizedBox(height: 8),
+        ],
 
-                    const SizedBox(height: 80),
-                  ]),
+        // --- LINKS SECTION ---
+        if (links.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+            child: Text("Links",
+                style: theme.textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5)),
+          ),
+          ...links.asMap().entries.map((entry) {
+            final index = entry.key;
+            final link = entry.value;
+            final isSelected = _selectedIds.contains(link.id);
+            return LinkItem(
+              link: link,
+              isSelected: isSelected,
+              isSelectionMode: _isSelectionMode,
+              primaryColor: primaryColor,
+              isLast: index == links.length - 1,
+              onTap: () {
+                if (_isSelectionMode) {
+                  _toggleSelection(link.id);
+                } else {
+                  _launchURL(context, link.url);
+                }
+              },
+              onLongPress: () =>
+                  _showLinkOptions(context, ref, link, primaryColor),
+              onEdit: (l) {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  backgroundColor: theme.colorScheme.surface,
+                  builder: (_) => _AddLinkSheet(
+                    folderId: widget.folderId,
+                    primaryColor: primaryColor,
+                    existingLink: l,
+                  ),
                 );
               },
+              onDelete: (l) {
+                ref
+                    .read(folderDetailControllerProvider(widget.folderId)
+                        .notifier)
+                    .deleteLink(l.id);
+                _showPremiumSnackBar(context, "Link deleted");
+              },
+            );
+          }),
+        ],
+
+        const SizedBox(height: 80),
+      ],
+    );
+  }
+
+  /// Tab 2 content: notes displayed as a card grid
+  Widget _buildNotesTab(dynamic data, ThemeData theme, ColorScheme colorScheme,
+      Color primaryColor) {
+    final notes = data.notes as List<NoteModel>;
+    final folderTitle = data.folder?.title ??
+        widget.initialMetadata?['title'] as String? ??
+        'Folder';
+
+    if (notes.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.note_add_rounded,
+                  size: 64, color: colorScheme.outline.withValues(alpha: 0.4)),
             ),
+            const SizedBox(height: 24),
+            Text('No notes yet',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.outline,
+                  fontWeight: FontWeight.bold,
+                )),
+            const SizedBox(height: 8),
+            Text('Tap the + button to create a note',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.outline.withValues(alpha: 0.6),
+                )),
           ],
+        ),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.72,
+      ),
+      itemCount: notes.length,
+      itemBuilder: (context, index) {
+        final note = notes[index];
+        final priority = NotePriority.fromValue(note.priority);
+        final pColor = priority.resolveColor(theme.brightness);
+
+        return GestureDetector(
+          onTap: () {
+            context.pushNamed('note_editor', pathParameters: {
+              'fid': widget.folderId,
+              'noteId': note.id,
+            }, extra: {
+              'note': note,
+              'folderName': folderTitle,
+            });
+          },
+          onLongPress: () => _showNoteOptions(context, note, primaryColor),
+          child: Container(
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: colorScheme.outline.withValues(alpha: 0.08),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header: date + priority
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _formatNoteDate(note.updatedAt),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: pColor.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          priority.code,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: pColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Title
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                  child: Text(
+                    note.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+
+                // Content preview
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                    child: Text(
+                      note.content.isEmpty ? 'Empty note' : note.content,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+
+                // Tags
+                if (note.tags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: note.tags
+                          .take(2)
+                          .map((tag) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer
+                                      .withValues(alpha: 0.6),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  tag,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _formatNoteDate(DateTime date) {
+    final months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC'
+    ];
+    return '${date.day} ${months[date.month - 1]}';
+  }
+
+  void _showNoteOptions(
+      BuildContext context, NoteModel note, Color primaryColor) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: colorScheme.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.note_rounded,
+                          color: primaryColor, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        note.title,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: Icon(Icons.edit_outlined, color: colorScheme.primary),
+                title: const Text('Edit Note'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.pushNamed('note_editor', pathParameters: {
+                    'fid': widget.folderId,
+                    'noteId': note.id,
+                  }, extra: {
+                    'note': note,
+                    'folderName': widget.folder?.title ??
+                        widget.initialMetadata?['title'] as String? ??
+                        'Folder',
+                  });
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.delete_outline_rounded,
+                    color: colorScheme.error),
+                title: Text('Delete Note',
+                    style: TextStyle(color: colorScheme.error)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref
+                      .read(folderDetailControllerProvider(widget.folderId)
+                          .notifier)
+                      .deleteNote(note.id);
+                  _showPremiumSnackBar(context, "Note deleted");
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1254,6 +1392,35 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
     } else {
       if (context.mounted) _showPremiumSnackBar(context, "Invalid URL");
     }
+  }
+}
+
+/// Delegate for the pinned TabBar in NestedScrollView.
+class _TabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+  final Color backgroundColor;
+
+  _TabBarDelegate({required this.tabBar, required this.backgroundColor});
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: backgroundColor,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_TabBarDelegate oldDelegate) {
+    return tabBar != oldDelegate.tabBar ||
+        backgroundColor != oldDelegate.backgroundColor;
   }
 }
 

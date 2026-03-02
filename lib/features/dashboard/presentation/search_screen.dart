@@ -652,7 +652,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: priority.color.withValues(alpha: 0.15),
+                    color: priority
+                        .resolveColor(theme.brightness)
+                        .withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(Icons.note_rounded, color: colorScheme.primary),
@@ -692,7 +694,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: priority.color.withValues(alpha: 0.15),
+                            color: priority
+                                .resolveColor(theme.brightness)
+                                .withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -700,7 +704,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: priority.color,
+                              color: priority.resolveColor(theme.brightness),
                             ),
                           ),
                         ),
