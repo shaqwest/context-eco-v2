@@ -6,6 +6,7 @@ import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/recent_controller.dart';
 import 'package:context_app_v2/features/dashboard/presentation/folder_detail_screen.dart'
     show LinkItem;
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
@@ -87,6 +88,8 @@ class RecentScreen extends ConsumerWidget {
                     isLast: index == items.length - 1,
                     onTap: () => _launchURL(item.url),
                   );
+                } else if (item is NoteModel) {
+                  return _buildNoteTile(context, item, theme, colorScheme);
                 }
                 return const SizedBox();
               },
@@ -172,6 +175,72 @@ class RecentScreen extends ConsumerWidget {
           extra: {
             'title': folder.title,
             'color': folder.color,
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildNoteTile(BuildContext context, NoteModel note, ThemeData theme,
+      ColorScheme colorScheme) {
+    final priority = NotePriority.fromValue(note.priority);
+    return ListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: priority.color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(Icons.note_rounded, color: colorScheme.primary, size: 20),
+      ),
+      title: Text(
+        note.title,
+        style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: priority.color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              priority.code,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: priority.color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '•',
+            style:
+                theme.textTheme.bodySmall?.copyWith(color: colorScheme.outline),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            timeago.format(note.updatedAt, allowFromNow: true),
+            style:
+                theme.textTheme.bodySmall?.copyWith(color: colorScheme.outline),
+          ),
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () {
+        context.goNamed(
+          'note_editor',
+          pathParameters: {
+            'fid': note.folderId,
+            'noteId': note.id,
+          },
+          extra: {
+            'note': note,
           },
         );
       },

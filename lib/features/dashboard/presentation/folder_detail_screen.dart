@@ -9,6 +9,7 @@ import '../domain/folder_model.dart';
 import 'folder_detail_controller.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:context_app_v2/core/services/metadata_service.dart';
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 
 class FolderDetailScreen extends ConsumerStatefulWidget {
   final String folderId;
@@ -195,6 +196,38 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                     builder: (_) => _AddLinkSheet(
                         folderId: widget.folderId, primaryColor: primaryColor),
                   );
+                },
+              ),
+              const SizedBox(height: 4),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+                leading: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.note_add_rounded,
+                      color: primaryColor, size: 22),
+                ),
+                title: Text('New Note',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(fontWeight: FontWeight.w600)),
+                subtitle: Text('Create a new note',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.goNamed('note_editor', pathParameters: {
+                    'fid': widget.folderId,
+                    'noteId': 'new',
+                  }, extra: {
+                    'folderName': widget.folder?.title ??
+                        widget.initialMetadata?['title'] as String? ??
+                        'Folder',
+                  });
                 },
               ),
             ],
@@ -614,7 +647,10 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
         body: CustomScrollView(
           slivers: [
             SliverAppBar(
-              expandedHeight: _isSearching ? null : (MediaQuery.of(context).size.height * 0.22).clamp(140.0, 200.0),
+              expandedHeight: _isSearching
+                  ? null
+                  : (MediaQuery.of(context).size.height * 0.22)
+                      .clamp(140.0, 200.0),
               pinned: true,
               backgroundColor: _isSelectionMode
                   ? colorScheme.primaryContainer
@@ -818,9 +854,10 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                   child: Center(child: Text('Error: $err'))),
               data: (data) {
                 final links = data.links;
+                final notes = data.notes;
                 final subfolders = data.subfolders;
 
-                if (links.isEmpty && subfolders.isEmpty) {
+                if (links.isEmpty && notes.isEmpty && subfolders.isEmpty) {
                   return SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
@@ -848,7 +885,7 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Tap the + button to add a folder or link',
+                            'Tap the + button to add a folder, link, or note',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.outline.withValues(alpha: 0.6),
                             ),
@@ -1002,6 +1039,197 @@ class _FolderDetailScreenState extends ConsumerState<FolderDetailScreen> {
                                 .deleteLink(l.id);
                             _showPremiumSnackBar(context, "Link deleted");
                           },
+                        );
+                      }),
+                    ],
+
+                    // --- NOTES SECTION ---
+                    if (notes.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
+                        child: Text("Notes",
+                            style: theme.textTheme.titleSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.5)),
+                      ),
+                      ...notes.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final note = entry.value;
+                        final priority = NotePriority.fromValue(note.priority);
+                        return Slidable(
+                          key: ValueKey('note_${note.id}'),
+                          endActionPane: ActionPane(
+                            motion: const ScrollMotion(),
+                            extentRatio: 0.35,
+                            children: [
+                              SlidableAction(
+                                onPressed: (_) {
+                                  context
+                                      .goNamed('note_editor', pathParameters: {
+                                    'fid': widget.folderId,
+                                    'noteId': note.id,
+                                  }, extra: {
+                                    'note': note,
+                                    'folderName': widget.folder?.title ??
+                                        widget.initialMetadata?['title']
+                                            as String? ??
+                                        'Folder',
+                                  });
+                                },
+                                backgroundColor: colorScheme.primary,
+                                foregroundColor: colorScheme.onPrimary,
+                                icon: Icons.edit_outlined,
+                              ),
+                              SlidableAction(
+                                onPressed: (_) {
+                                  ref
+                                      .read(folderDetailControllerProvider(
+                                              widget.folderId)
+                                          .notifier)
+                                      .deleteNote(note.id);
+                                  _showPremiumSnackBar(context, "Note deleted");
+                                },
+                                backgroundColor: colorScheme.error,
+                                foregroundColor: colorScheme.onError,
+                                icon: Icons.delete_outline,
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 4),
+                                leading: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        priority.color.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(Icons.note_rounded,
+                                      color: primaryColor, size: 24),
+                                ),
+                                title: Text(
+                                  note.title,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: priority.color
+                                                .withValues(alpha: 0.15),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            priority.code,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: priority.color,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            note.content.isEmpty
+                                                ? 'Empty note'
+                                                : note.content,
+                                            style: TextStyle(
+                                                color: colorScheme.outline,
+                                                fontSize: 13),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          timeago.format(note.updatedAt,
+                                              allowFromNow: true),
+                                          style: TextStyle(
+                                              color: colorScheme.outline,
+                                              fontSize: 11),
+                                        ),
+                                      ],
+                                    ),
+                                    if (note.tags.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: note.tags
+                                            .map((tag) => Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: primaryColor
+                                                        .withValues(alpha: 0.1),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            4),
+                                                    border: Border.all(
+                                                      color: primaryColor
+                                                          .withValues(
+                                                              alpha: 0.2),
+                                                      width: 0.5,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    '#$tag',
+                                                    style: TextStyle(
+                                                      color: primaryColor,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ))
+                                            .toList(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                trailing:
+                                    const Icon(Icons.chevron_right, size: 20),
+                                onTap: () {
+                                  context
+                                      .goNamed('note_editor', pathParameters: {
+                                    'fid': widget.folderId,
+                                    'noteId': note.id,
+                                  }, extra: {
+                                    'note': note,
+                                    'folderName': widget.folder?.title ??
+                                        widget.initialMetadata?['title']
+                                            as String? ??
+                                        'Folder',
+                                  });
+                                },
+                              ),
+                              if (index < notes.length - 1)
+                                Divider(
+                                  height: 1,
+                                  indent: 76,
+                                  endIndent: 20,
+                                  color: colorScheme.outline
+                                      .withValues(alpha: 0.1),
+                                ),
+                            ],
+                          ),
                         );
                       }),
                     ],

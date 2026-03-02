@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 
 final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
   return DashboardRepository(FirebaseFirestore.instance, FirebaseAuth.instance);
@@ -23,6 +24,9 @@ class DashboardRepository {
 
   CollectionReference<Map<String, dynamic>> get _linksRef =>
       _firestore.collection('users').doc(_userId).collection('v2_links');
+
+  CollectionReference<Map<String, dynamic>> get _notesRef =>
+      _firestore.collection('users').doc(_userId).collection('v2_notes');
 
   // --- READ ---
 
@@ -99,13 +103,16 @@ class DashboardRepository {
     final folderSnap =
         await _foldersRef.where('deletedAt', isNull: false).get();
     final linkSnap = await _linksRef.where('deletedAt', isNull: false).get();
+    final noteSnap = await _notesRef.where('deletedAt', isNull: false).get();
 
     final folders =
         folderSnap.docs.map((d) => FolderModel.fromMap(d.data())).toList();
     final links =
         linkSnap.docs.map((d) => LinkModel.fromMap(d.data())).toList();
+    final notes =
+        noteSnap.docs.map((d) => NoteModel.fromMap(d.data())).toList();
 
-    final allTrash = [...folders, ...links];
+    final allTrash = [...folders, ...links, ...notes];
     allTrash.sort((a, b) {
       final da = (a as dynamic).deletedAt as DateTime?;
       final db = (b as dynamic).deletedAt as DateTime?;
@@ -164,6 +171,15 @@ class DashboardRepository {
     }
     await batch.commit();
 
+    // Soft-delete all notes in this folder
+    final notesSnap =
+        await _notesRef.where('folderId', isEqualTo: folderId).get();
+    final notesBatch = _firestore.batch();
+    for (var doc in notesSnap.docs) {
+      notesBatch.update(doc.reference, {'deletedAt': now});
+    }
+    await notesBatch.commit();
+
     // Recursively soft-delete child folders
     final childIds = await getChildFolderIds(folderId);
     for (final childId in childIds) {
@@ -175,6 +191,14 @@ class DashboardRepository {
         childBatch.update(doc.reference, {'deletedAt': now});
       }
       await childBatch.commit();
+      // Also soft-delete notes in child folders
+      final childNotesSnap =
+          await _notesRef.where('folderId', isEqualTo: childId).get();
+      final childNotesBatch = _firestore.batch();
+      for (var doc in childNotesSnap.docs) {
+        childNotesBatch.update(doc.reference, {'deletedAt': now});
+      }
+      await childNotesBatch.commit();
     }
   }
 
@@ -183,6 +207,83 @@ class DashboardRepository {
     await _linksRef
         .doc(linkId)
         .update({'deletedAt': DateTime.now().toIso8601String()});
+  }
+
+  // --- NOTES ---
+
+  Future<void> addNote(NoteModel note) async {
+    if (_userId.isEmpty) return;
+    await _notesRef.doc(note.id).set(note.toMap());
+  }
+
+  Future<List<NoteModel>> getNotes(String folderId) async {
+    if (_userId.isEmpty) return [];
+    final snapshot = await _notesRef
+        .where('folderId', isEqualTo: folderId)
+        .where('deletedAt', isNull: true)
+        .get();
+    return snapshot.docs.map((doc) => NoteModel.fromMap(doc.data())).toList();
+  }
+
+  Future<List<NoteModel>> getAllActiveNotes() async {
+    if (_userId.isEmpty) return [];
+    final snapshot = await _notesRef.where('deletedAt', isNull: true).get();
+    return snapshot.docs.map((doc) => NoteModel.fromMap(doc.data())).toList();
+  }
+
+  Future<void> updateNote({
+    required String noteId,
+    String? title,
+    String? content,
+    List<String>? tags,
+    int? priority,
+    String? folderId,
+  }) async {
+    if (_userId.isEmpty) return;
+    final updates = <String, dynamic>{
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    if (title != null) updates['title'] = title;
+    if (content != null) updates['content'] = content;
+    if (tags != null) updates['tags'] = tags;
+    if (priority != null) updates['priority'] = priority;
+    if (folderId != null) updates['folderId'] = folderId;
+
+    await _notesRef.doc(noteId).update(updates);
+
+    // Activity Bubbling: touch parent folder
+    final noteDoc = await _notesRef.doc(noteId).get();
+    if (noteDoc.exists) {
+      final fid = noteDoc.data()?['folderId'] as String?;
+      if (fid != null) await touchFolder(fid);
+    }
+  }
+
+  Future<void> softDeleteNote(String noteId) async {
+    if (_userId.isEmpty) return;
+    await _notesRef
+        .doc(noteId)
+        .update({'deletedAt': DateTime.now().toIso8601String()});
+  }
+
+  Future<void> moveNote(String noteId, String newParentId) async {
+    if (_userId.isEmpty) return;
+    await _notesRef.doc(noteId).update({
+      'folderId': newParentId,
+      'updatedAt': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Stream<List<NoteModel>> watchNotes() {
+    if (_userId.isEmpty) return Stream.value([]);
+    return _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_notes')
+        .where('deletedAt', isNull: true)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map((doc) => NoteModel.fromMap(doc.data())).toList());
   }
 
   // --- RESTORE ---
@@ -198,8 +299,18 @@ class DashboardRepository {
         batch.update(doc.reference, {'deletedAt': null});
       }
       await batch.commit();
+      // Also restore notes in the folder
+      final notesSnap =
+          await _notesRef.where('folderId', isEqualTo: item.id).get();
+      final notesBatch = _firestore.batch();
+      for (var doc in notesSnap.docs) {
+        notesBatch.update(doc.reference, {'deletedAt': null});
+      }
+      await notesBatch.commit();
     } else if (item is LinkModel) {
       await _linksRef.doc(item.id).update({'deletedAt': null});
+    } else if (item is NoteModel) {
+      await _notesRef.doc(item.id).update({'deletedAt': null});
     }
   }
 
@@ -215,9 +326,19 @@ class DashboardRepository {
         batch.delete(doc.reference);
       }
       await batch.commit();
+      // Also hard-delete notes in the folder
+      final notesSnap =
+          await _notesRef.where('folderId', isEqualTo: item.id).get();
+      final notesBatch = _firestore.batch();
+      for (var doc in notesSnap.docs) {
+        notesBatch.delete(doc.reference);
+      }
+      await notesBatch.commit();
       await _foldersRef.doc(item.id).delete();
     } else if (item is LinkModel) {
       await _linksRef.doc(item.id).delete();
+    } else if (item is NoteModel) {
+      await _notesRef.doc(item.id).delete();
     }
   }
 
@@ -376,17 +497,34 @@ class DashboardRepository {
         .limit(limit)
         .get();
 
+    final notesSnap = await _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_notes')
+        .where('deletedAt', isNull: true)
+        .orderBy('updatedAt', descending: true)
+        .limit(limit)
+        .get();
+
     final folders =
         foldersSnap.docs.map((doc) => FolderModel.fromMap(doc.data())).toList();
     final links =
         linksSnap.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
+    final notes =
+        notesSnap.docs.map((doc) => NoteModel.fromMap(doc.data())).toList();
 
-    final combined = [...folders, ...links];
+    final combined = [...folders, ...links, ...notes];
     combined.sort((a, b) {
-      final dateA =
-          (a is FolderModel) ? a.updatedAt : (a as LinkModel).updatedAt;
-      final dateB =
-          (b is FolderModel) ? b.updatedAt : (b as LinkModel).updatedAt;
+      final dateA = (a is FolderModel)
+          ? a.updatedAt
+          : (a is LinkModel)
+              ? a.updatedAt
+              : (a as NoteModel).updatedAt;
+      final dateB = (b is FolderModel)
+          ? b.updatedAt
+          : (b is LinkModel)
+              ? b.updatedAt
+              : (b as NoteModel).updatedAt;
       return dateB.compareTo(dateA);
     });
 
@@ -414,19 +552,36 @@ class DashboardRepository {
         .limit(limit)
         .snapshots();
 
+    final notesStream = _firestore
+        .collection('users')
+        .doc(_userId)
+        .collection('v2_notes')
+        .where('deletedAt', isNull: true)
+        .orderBy('updatedAt', descending: true)
+        .limit(limit)
+        .snapshots();
+
     late StreamController<List<dynamic>> controller;
     StreamSubscription? fSub;
     StreamSubscription? lSub;
+    StreamSubscription? nSub;
     List<FolderModel> lastFolders = [];
     List<LinkModel> lastLinks = [];
+    List<NoteModel> lastNotes = [];
 
     void emit() {
-      final combined = [...lastFolders, ...lastLinks];
+      final combined = [...lastFolders, ...lastLinks, ...lastNotes];
       combined.sort((a, b) {
-        final dateA =
-            (a is FolderModel) ? a.updatedAt : (a as LinkModel).updatedAt;
-        final dateB =
-            (b is FolderModel) ? b.updatedAt : (b as LinkModel).updatedAt;
+        final dateA = (a is FolderModel)
+            ? a.updatedAt
+            : (a is LinkModel)
+                ? a.updatedAt
+                : (a as NoteModel).updatedAt;
+        final dateB = (b is FolderModel)
+            ? b.updatedAt
+            : (b is LinkModel)
+                ? b.updatedAt
+                : (b as NoteModel).updatedAt;
         return dateB.compareTo(dateA);
       });
       if (!controller.isClosed) {
@@ -446,10 +601,16 @@ class DashboardRepository {
               snap.docs.map((doc) => LinkModel.fromMap(doc.data())).toList();
           emit();
         });
+        nSub = notesStream.listen((snap) {
+          lastNotes =
+              snap.docs.map((doc) => NoteModel.fromMap(doc.data())).toList();
+          emit();
+        });
       },
       onCancel: () {
         fSub?.cancel();
         lSub?.cancel();
+        nSub?.cancel();
       },
     );
 

@@ -4,13 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:context_app_v2/features/dashboard/data/dashboard_repository.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 
 // --- STATE MODEL ---
 class DashboardData {
   final List<FolderModel> folders;
   final List<LinkModel> allLinks;
+  final List<NoteModel> allNotes;
 
-  DashboardData({required this.folders, required this.allLinks});
+  DashboardData({
+    required this.folders,
+    required this.allLinks,
+    required this.allNotes,
+  });
 }
 
 // --- STREAMS ---
@@ -21,6 +27,10 @@ final foldersStreamProvider =
 
 final linksStreamProvider = StreamProvider.autoDispose<List<LinkModel>>((ref) {
   return ref.watch(dashboardRepositoryProvider).watchLinks();
+});
+
+final notesStreamProvider = StreamProvider.autoDispose<List<NoteModel>>((ref) {
+  return ref.watch(dashboardRepositoryProvider).watchNotes();
 });
 
 final dashboardControllerProvider =
@@ -34,14 +44,19 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
   FutureOr<DashboardData> build() async {
     final foldersAsync = ref.watch(foldersStreamProvider);
     final linksAsync = ref.watch(linksStreamProvider);
+    final notesAsync = ref.watch(notesStreamProvider);
 
-    if (foldersAsync.isLoading || linksAsync.isLoading) {
+    if (foldersAsync.isLoading ||
+        linksAsync.isLoading ||
+        notesAsync.isLoading) {
       // Return previous data if available during reload
-      return state.value ?? DashboardData(folders: [], allLinks: []);
+      return state.value ??
+          DashboardData(folders: [], allLinks: [], allNotes: []);
     }
 
     var folders = foldersAsync.value ?? [];
     final links = linksAsync.value ?? [];
+    final notes = notesAsync.value ?? [];
 
     // VIP Sorting: Inbox First
     folders = List.of(folders);
@@ -51,7 +66,7 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
       return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
 
-    return DashboardData(folders: folders, allLinks: links);
+    return DashboardData(folders: folders, allLinks: links, allNotes: notes);
   }
 
   // --- ACTIONS ---
@@ -142,6 +157,59 @@ class DashboardController extends AutoDisposeAsyncNotifier<DashboardData> {
       imageUrl: imageUrl,
       domain: domain,
     );
+    ref.invalidateSelf();
+  }
+
+  // --- NOTE ACTIONS ---
+
+  Future<void> addNote({
+    required String title,
+    required String folderId,
+    String content = '',
+    List<String>? tags,
+    int priority = 4,
+  }) async {
+    final repository = ref.read(dashboardRepositoryProvider);
+    final now = DateTime.now();
+    final noteId = now.millisecondsSinceEpoch.toString();
+    final note = NoteModel(
+      id: noteId,
+      title: title,
+      content: content,
+      folderId: folderId,
+      tags: tags ?? [],
+      priority: priority,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await repository.addNote(note);
+    await repository.touchFolder(folderId);
+    ref.invalidateSelf();
+  }
+
+  Future<void> updateNote({
+    required String noteId,
+    String? title,
+    String? content,
+    List<String>? tags,
+    int? priority,
+    String? folderId,
+  }) async {
+    final repository = ref.read(dashboardRepositoryProvider);
+    await repository.updateNote(
+      noteId: noteId,
+      title: title,
+      content: content,
+      tags: tags,
+      priority: priority,
+      folderId: folderId,
+    );
+    ref.invalidateSelf();
+  }
+
+  Future<void> deleteNote(String noteId) async {
+    final repository = ref.read(dashboardRepositoryProvider);
+    await repository.softDeleteNote(noteId);
     ref.invalidateSelf();
   }
 }

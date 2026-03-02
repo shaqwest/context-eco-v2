@@ -13,6 +13,8 @@ import '../presentation/home_shell.dart';
 import '../../features/share/presentation/bulk_import_screen.dart';
 import '../../features/dashboard/presentation/search_screen.dart';
 import '../../features/settings/presentation/privacy_policy_screen.dart';
+import '../../features/notes/presentation/note_editor_screen.dart';
+import '../../features/notes/domain/note_model.dart';
 
 part 'app_router.g.dart';
 
@@ -78,6 +80,23 @@ GoRouter goRouter(Ref ref) {
                         initialMetadata: initialMetadata,
                       );
                     },
+                    routes: [
+                      GoRoute(
+                        path: 'note/:noteId',
+                        name: 'note_editor',
+                        builder: (context, state) {
+                          final folderId = state.pathParameters['fid']!;
+                          final extra = state.extra as Map<String, dynamic>?;
+                          final note = extra?['note'] as NoteModel?;
+                          final folderName = extra?['folderName'] as String?;
+                          return NoteEditorScreen(
+                            folderId: folderId,
+                            existingNote: note,
+                            folderName: folderName,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -4,6 +4,7 @@ import 'package:context_app_v2/features/dashboard/presentation/dashboard_control
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/search_state.dart';
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 import 'package:go_router/go_router.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -104,12 +105,53 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return path.join(' > ');
   }
 
-  Set<String> _allTags(List<LinkModel> links) {
+  Set<String> _allTags(List<LinkModel> links, List<NoteModel> notes) {
     final tags = <String>{};
     for (final link in links) {
       tags.addAll(link.tags);
     }
+    for (final note in notes) {
+      tags.addAll(note.tags);
+    }
     return tags;
+  }
+
+  List<NoteModel> _filteredNotes(List<NoteModel> allNotes) {
+    final selectedTags = ref.read(selectedTagsProvider);
+    final datePreset = ref.read(datePresetProvider);
+    final customRange = ref.read(customDateRangeProvider);
+    final range = effectiveDateRange(datePreset, customRange);
+
+    return allNotes.where((note) {
+      // Text filter
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final matchesText = note.title.toLowerCase().contains(q) ||
+            note.content.toLowerCase().contains(q) ||
+            note.tags.any((t) => t.toLowerCase().contains(q));
+        if (!matchesText) return false;
+      }
+
+      // Tag filter (OR)
+      if (selectedTags.isNotEmpty) {
+        final hasTag = note.tags.any((t) => selectedTags.contains(t));
+        if (!hasTag) return false;
+      }
+
+      // Date filter
+      if (range != null) {
+        if (datePreset == DatePreset.olderThan6Months) {
+          if (note.createdAt.isAfter(range.end)) return false;
+        } else {
+          if (note.createdAt.isBefore(range.start) ||
+              note.createdAt.isAfter(range.end)) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    }).toList();
   }
 
   void _onSearch(String q) {
@@ -194,7 +236,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final dashboardData = ref.watch(dashboardControllerProvider).valueOrNull;
     final allLinks = dashboardData?.allLinks ?? [];
     final allFolders = dashboardData?.folders ?? [];
-    final allTags = _allTags(allLinks);
+    final allNotes = dashboardData?.allNotes ?? [];
+    final allTags = _allTags(allLinks, allNotes);
     final selectedTags = ref.watch(selectedTagsProvider);
     final datePreset = ref.watch(datePresetProvider);
     final recentSearches = ref.watch(recentSearchesProvider);
@@ -205,6 +248,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final linkResults = isFiltering ? _filteredLinks(allLinks) : <LinkModel>[];
     final folderResults =
         isFiltering ? _filteredFolders(allFolders) : <FolderModel>[];
+    final noteResults = isFiltering ? _filteredNotes(allNotes) : <NoteModel>[];
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -288,8 +332,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             // ─── BODY ───
             Expanded(
               child: isFiltering
-                  ? _buildResults(linkResults, folderResults, allFolders, theme,
-                      colorScheme)
+                  ? _buildResults(linkResults, folderResults, noteResults,
+                      allFolders, theme, colorScheme)
                   : _buildRecent(recentSearches, theme, colorScheme),
             ),
           ],
@@ -359,10 +403,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _buildResults(
       List<LinkModel> linkResults,
       List<FolderModel> folderResults,
+      List<NoteModel> noteResults,
       List<FolderModel> allFolders,
       ThemeData theme,
       ColorScheme colorScheme) {
-    if (linkResults.isEmpty && folderResults.isEmpty) {
+    if (linkResults.isEmpty && folderResults.isEmpty && noteResults.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -572,6 +617,135 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
                   context.goNamed('folder_detail',
                       pathParameters: {'fid': link.folderId});
+                },
+              ),
+            );
+          }),
+        ],
+
+        // --- NOTE RESULTS ---
+        if (noteResults.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 8, top: 4),
+            child: Text("Notes",
+                style: theme.textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
+          ),
+          ...noteResults.map((note) {
+            final folderMap = {for (final f in allFolders) f.id: f};
+            final parentFolder = folderMap[note.folderId];
+            final breadcrumb = parentFolder != null
+                ? _folderBreadcrumb(parentFolder, allFolders)
+                : '';
+            final priority = NotePriority.fromValue(note.priority);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              elevation: 0,
+              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              child: ListTile(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: priority.color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.note_rounded, color: colorScheme.primary),
+                ),
+                title: Text(note.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (breadcrumb.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Row(
+                          children: [
+                            Icon(Icons.folder_outlined,
+                                size: 12, color: colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                breadcrumb,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.7)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: priority.color.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            priority.displayLabel,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: priority.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (note.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 4,
+                          children: note.tags
+                              .take(3)
+                              .map((t) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer
+                                          .withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(t,
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: colorScheme
+                                                .onPrimaryContainer)),
+                                  ))
+                              .toList(),
+                        ),
+                      ),
+                  ],
+                ),
+                onTap: () {
+                  // Clear filters before moving context
+                  ref.read(selectedTagsProvider.notifier).state = {};
+                  ref.read(datePresetProvider.notifier).state =
+                      DatePreset.anyTime;
+                  ref.read(customDateRangeProvider.notifier).state = null;
+
+                  context.goNamed('note_editor', pathParameters: {
+                    'fid': note.folderId,
+                    'noteId': note.id,
+                  }, extra: {
+                    'note': note,
+                    'folderName': parentFolder?.title,
+                  });
                 },
               ),
             );

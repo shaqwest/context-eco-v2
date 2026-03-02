@@ -5,6 +5,7 @@ import 'package:context_app_v2/features/dashboard/data/dashboard_repository.dart
 import 'package:context_app_v2/features/dashboard/domain/folder_model.dart';
 import 'package:context_app_v2/features/dashboard/domain/link_model.dart';
 import 'package:context_app_v2/features/dashboard/presentation/dashboard_controller.dart';
+import 'package:context_app_v2/features/notes/domain/note_model.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 final trashProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
@@ -80,6 +81,11 @@ class TrashScreen extends ConsumerWidget {
               } else if (item is LinkModel) {
                 title = item.title;
                 icon = Icons.link;
+                iconColor = colorScheme.primary;
+                deletedAt = item.deletedAt;
+              } else if (item is NoteModel) {
+                title = item.title;
+                icon = Icons.note_rounded;
                 iconColor = colorScheme.primary;
                 deletedAt = item.deletedAt;
               }
