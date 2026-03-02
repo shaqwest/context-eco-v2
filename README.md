@@ -34,9 +34,12 @@ It ships with a companion **Chrome Extension** that lets you save links straight
 | 📂 **Folders** | Create, edit, delete, and colour-code folders with custom icons; supports nested subfolders |
 | 📥 **Inbox** | Indestructible root folder that acts as the default receiver for shared links and extension imports |
 | 🔗 **Links** | Save, edit, tag, and organise links with auto-fetched metadata (title, image, domain) |
+| 📝 **Notes** | Per-folder notes with JIRA-style priority levels (P0–P4), tags, auto-save on exit, and read/edit mode toggle |
+| 🗂️ **Tabbed Folder View** | Folder detail screen splits into "Folders" and "Notes" tabs with swipeable navigation |
+| 🎨 **Adaptive Colours** | Priority badges use theme-aware colours that stay readable in both light and dark mode |
 | 👆 **Swipe Actions** | Swipe-to-edit and swipe-to-delete on links and folders via `flutter_slidable` |
-| 🔍 **Search** | Full-text search across all links and folders |
-| 🕑 **Recent Activity** | Dedicated tab showing recently added/updated links (excludes soft-deleted items) |
+| 🔍 **Search** | Full-text search across all links, folders, and notes |
+| 🕑 **Recent Activity** | Dedicated tab showing recently added/updated items (excludes soft-deleted items) |
 | 🗑️ **Trash** | Soft-delete with restore — nothing is lost by accident |
 | 📤 **Share Intent** | Share a URL from any app on Android/iOS and it lands in Context |
 | 📦 **Bulk Import** | Select and import multiple URLs at once into your Inbox |
@@ -66,6 +69,9 @@ lib/
     │   ├── domain/            # FolderModel, LinkModel (Freezed)
     │   └── presentation/      # DashboardScreen, FolderDetailScreen,
     │                          # RecentScreen, SearchScreen, TrashScreen
+    ├── notes/                 # Notes system
+    │   ├── domain/            # NoteModel, NotePriority enum
+    │   └── presentation/      # NoteEditorScreen (read/edit modes)
     ├── links/                 # Link-specific logic
     ├── settings/              # SettingsScreen, PrivacyPolicyScreen
     └── share/                 # BulkImportScreen (share intent)
@@ -149,7 +155,8 @@ Make sure your Firebase project has:
 ```
 users/{userId}/
   ├── v2_folders/{folderId}   → FolderModel
-  └── v2_links/{linkId}       → LinkModel
+  ├── v2_links/{linkId}       → LinkModel
+  └── v2_notes/{noteId}       → NoteModel
 ```
 
 ### FolderModel
@@ -180,6 +187,21 @@ users/{userId}/
 | `domain` | `String?` | Extracted domain |
 | `createdAt` / `updatedAt` | `DateTime` | Timestamps |
 | `deletedAt` | `DateTime?` | Soft-delete marker |
+
+### NoteModel
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `String` | Document ID |
+| `title` | `String` | Note title |
+| `content` | `String` | Note body (plain text) |
+| `folderId` | `String` | Parent folder reference |
+| `tags` | `List<String>` | User-defined tags (auto-seeded with folder name) |
+| `priority` | `int` | JIRA-style priority: 0 = Blocker, 1 = High, 2 = Major, 3 = Minor, 4 = Trivial |
+| `createdAt` / `updatedAt` | `DateTime` | Timestamps |
+| `deletedAt` | `DateTime?` | Soft-delete marker |
+
+> **Firestore indexes required:** `v2_notes` needs a composite index on `deletedAt` (Ascending) + `updatedAt` (Descending) for the Recent Activity queries.
 
 ---
 
